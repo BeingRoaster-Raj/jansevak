@@ -1,0 +1,10 @@
+{
+  "rewrites": [
+    { "source": "/report", "destination": "/index.html" },
+    { "source": "/my-issues", "destination": "/index.html" },
+    { "source": "/reviews", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" },
+    { "source": "/badges", "destination": "/index.html" },
+    { "source": "/admin-dashboard", "destination": "/index.html" }
+  ]
+}
