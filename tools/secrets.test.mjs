@@ -4,6 +4,17 @@ import { readFileSync } from "node:fs"
 import { inspect } from "./check-secrets.mjs"
 import { clientEndpoint } from "./client-config.mjs"
 
+test("preview metadata is ignored without allowing unrelated frontend settings", () => {
+  const env = {
+    VITE_VERCEL_ENV: "preview",
+    VITE_VERCEL_URL: "preview.example.org",
+    VITE_VERCEL_GIT_COMMIT_REF: "security-hardening",
+  }
+  assert.equal(clientEndpoint(env, true), clientEndpoint({}, true))
+  assert.equal(clientEndpoint({ ...env, VITE_API_ENDPOINT: "/api" }, true), "/api")
+  assert.throws(() => clientEndpoint({ ...env, VITE_PRIVATE_KEY: "fixture" }, true))
+})
+
 test("only reviewed public Firebase configuration passes", () => {
   assert.deepEqual(inspect("src/Firebase.js", readFileSync("src/Firebase.js", "utf8")), [])
   assert.ok(inspect("dist/app.js", "AIza" + "a".repeat(35)).length)

@@ -1,5 +1,6 @@
 export function clientEndpoint(env, build = false) {
-  if (Object.keys(env).some(name => name !== "VITE_API_ENDPOINT")) {
+  // Vercel injects build metadata. Vite's automatic exports stay disabled.
+  if (Object.keys(env).some(name => name !== "VITE_API_ENDPOINT" && !name.startsWith("VITE_VERCEL_"))) {
     throw new Error("Only VITE_API_ENDPOINT may be configured for this frontend.")
   }
   const value = env.VITE_API_ENDPOINT || "https://jansevak-2.onrender.com/api"
