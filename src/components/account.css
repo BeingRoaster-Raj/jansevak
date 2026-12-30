@@ -1,0 +1,56 @@
+.account, .admin-page { font-family: Jakarta, sans-serif; color: #132e47 }
+.account {
+  width: min(420px, 92vw);
+  max-height: 90dvh;
+  background: white;
+  margin: auto;
+  border: 0;
+  padding: clamp(20px, 5vw, 32px);
+  border-radius: 22px;
+}
+.account::backdrop { background: #102e43a6; backdrop-filter: blur(5px) }
+.account-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px }
+.account h2, .admin-page h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.04em }
+.account button, .admin-page button { cursor: pointer; color: #066357; font-size: 14px; font-weight: 700 }
+.account button[aria-label="Close"] { font-size: 26px; padding-inline: 6px }
+.account label { display: block; font-weight: 700; font-size: 14px; margin-top: 16px }
+.account input, .admin-page input {
+  padding: 12px; font-size: 16px; border: 1px solid #b9ccd2; border-radius: 10px;
+  font-weight: 400; max-width: 100%; min-width: 0;
+}
+.account input { display: block; width: 100%; margin-top: 6px }
+.account .account-primary { background: #087568; border-radius: 10px; padding: 13px; width: 100%; margin: 20px 0 12px; color: white }
+.account fieldset .account-row { margin-top: 20px }
+.account fieldset .account-row:not(:last-child) button {
+  flex: 1; padding: 12px; border: 1px solid #c9ddda; border-radius: 10px;
+}
+.account p, .admin-page [role=status] { font-size: 14px; color: #81430f; margin: 12px 0 }
+.account button:hover { text-decoration: underline }
+.account button:disabled, .admin-page button:disabled { opacity: .6; cursor: progress }
+.admin-page { padding: 38px 0 60px; background: #f4f8f8; min-height: 78vh }
+.admin-page .jsv-wrap { max-width: 1050px }
+.admin-page h1 { font-size: clamp(30px, 4vw, 46px); margin: 0 0 8px }
+.admin-page .jsv-login { color: white }
+.admin-tabs { display: flex; margin: 28px 0 18px; gap: 10px }
+.admin-tabs button { flex: 1; padding: 14px 8px; background: white; border-radius: 14px; border: 1px solid #dbe6e5 }
+.admin-tabs button[aria-pressed=true] { background: #def4ed; border-color: #087568 }
+.admin-tabs strong { display: block; font-size: 24px }
+.admin-page section { padding: clamp(16px, 3vw, 30px); border: 1px solid #dbe6e5; border-radius: 18px; background: white }
+.admin-page article, .admin-page form { border-top: 1px solid #dbe6e5; padding: 18px 0 }
+.admin-page article div { flex: 1; min-width: 160px; overflow-wrap: anywhere }
+.admin-page form input { flex: 1 1 200px }
+.admin-page h3 { font-weight: 800 }
+.admin-page article button { color: #ac3440 }
+.admin-page p { max-width: none; font-size: 14px }
+.admin-grants { margin: 20px 0; padding: 18px; background: #eff9f6; border-radius: 12px }
+.admin-grants form { padding: 12px 0 0; border-top: 0 }
+.admin-page .account-row > div { min-width: 0; overflow-wrap: anywhere }
+@media (max-width: 520px) {
+  .admin-tabs { gap: 6px }
+  .admin-tabs button { font-size: 13px; padding: 10px 4px }
+  .admin-grants button { width: 100% }
+}
+.admin-unlock { max-width: 420px; margin: 12px auto }
+.admin-unlock p { margin: 8px 0 20px }
+.admin-unlock label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 18px }
+.admin-unlock input, .admin-unlock button { display: block; width: 100%; margin-top: 6px }

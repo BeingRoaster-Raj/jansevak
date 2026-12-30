@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "node dev-local.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
@@ -13,7 +14,7 @@
     "@tailwindcss/cli": "^4.1.12",
     "@tailwindcss/postcss": "^4.1.12",
     "@tailwindcss/vite": "^4.1.12",
-    "firebase": "^12.3.0",
+    "firebase": "^13.5.1",
     "framer-motion": "^12.23.22",
     "multer": "^2.0.2",
     "react": "^19.1.1",

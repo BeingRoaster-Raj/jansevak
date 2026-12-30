@@ -1,8 +1,15 @@
-import { useState } from "react"
-import { Routes, Route, Navigate } from "react-router-dom"
+import MyIssues from "./Pages/MyIssues"
+import { useMyIssues } from "./useMyIssues"
+import { request } from "./api"
+import { onAuthStateChanged, signOut } from "firebase/auth"
+import { auth } from "./Firebase"
+import LoginModal from "./components/LoginModal"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom"
 
 import Navbar from "./components/Navbar"
 import Footer from "./components/Footer"
+import HeroBackdrop from "./components/home/HeroBackdrop"
 
 // Pages
 import Home from "./Pages/Home"
@@ -10,37 +17,108 @@ import ReportIssue from "./Pages/ReportIssue"
 import Reviews from "./Pages/Reviews"
 import About from "./Pages/About"
 import AdminDashboard from "./Pages/AdminDashboard"
-import Badges from "./Pages/Badges"   // ✅ import Badges page
-
-// Protected Route Component
-function ProtectedRoute({ children, role, requiredRole }) {
-  if (role !== requiredRole) {
-    return <Navigate to="/" replace /> // redirect if not allowed
-  }
-  return children
-}
+import Badges from "./Pages/Badges"
 
 function App() {
-  const [role, setRole] = useState(null) // "user" | "admin" | null
+  const navigate = useNavigate()
+  const redirectOnLogin = useRef(false)
+  const [accessError, setAccessError] = useState(false)
+  const [session, setSession] = useState(null)
+  const [showLogin, setShowLogin] = useState(false)
+  const role = session?.role
+  const location = useLocation()
+  const isHome = location.pathname === "/"
+  const navigation = useNavigationType()
+  const mine = useMyIssues(session?.userId, location.pathname)
+
+  useEffect(() => {
+    if (location.hash === "#how-it-works") {
+      document.getElementById("how-it-works")?.scrollIntoView()
+    } else if (navigation !== "POP" && !location.hash) window.scrollTo(0, 0)
+  }, [location, navigation])
+
+  useEffect(() => {
+    if (session?.userId && redirectOnLogin.current) {
+      redirectOnLogin.current = false
+      if (role === "admin") navigate("/admin-dashboard")
+    }
+  }, [session, role, navigate])
+
+  useEffect(() => {
+    let active = true
+    let revision = 0
+    const unsubscribe = onAuthStateChanged(auth, async user => {
+      const version = ++revision
+      localStorage.removeItem("role")
+      localStorage.removeItem("userId")
+      setAccessError(false)
+      if (user) {
+        setShowLogin(false)
+        const resident = { role: "user", userId: user.uid }
+        if (!user.providerData.some(provider => provider.providerId === "google.com")) {
+          setSession(resident)
+          return
+        }
+        setSession(null)
+        try {
+          const data = await request("/admin/session")
+          if (!active || version !== revision) return
+          if (data?.userId !== user.uid) throw new Error()
+          setSession(data.role === "admin" ? data : resident)
+        } catch {
+          if (!active || version !== revision) return
+          setSession(resident)
+          setAccessError(true)
+        }
+        return
+      }
+      setSession({})
+    })
+    return () => { active = false; unsubscribe() }
+  }, [])
+
+  const endAdmin = useCallback(() => {
+    setSession(auth.currentUser ? { role: "user", userId: auth.currentUser.uid } : {})
+  }, [])
+
+  async function logout() {
+    try { await signOut(auth) } catch { alert("Could not sign out. Please try again.") }
+  }
+
+  const openLogin = () => setShowLogin(true)
+  if (!session) return <p role="status" className="p-8 text-center">Checking your session...</p>
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <Navbar role={role} setRole={setRole} />
-      <main className="flex-grow bg-gray-100">
+    <div id="page-top" className="flex flex-col min-h-screen">
+      {accessError && <p role="status" className="text-center p-3">Could not check Google admin access. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>}
+      <Navbar key={location.pathname} unread={mine.issues.filter(issue => issue.statusUnread).length} role={role} onLogin={openLogin} onLogout={logout} />
+      {showLogin && (
+        <LoginModal
+          onClose={() => setShowLogin(false)}
+          onGoogleStart={() => { redirectOnLogin.current = true }}
+        />
+      )}
+      <main className={isHome ? "flex-grow" : "flex-grow jsv-inner-page"}>
+        {!isHome && (
+          <div className="jsv-page-backdrop">
+            <HeroBackdrop />
+          </div>
+        )}
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/report" element={<ReportIssue />} />
-          <Route path="/reviews" element={<Reviews />} />
+          <Route path="/report" element={<ReportIssue personal={mine.issues} onCreated={mine.refresh} key={session.userId} userId={session.userId} onLogin={openLogin} />} />
+          <Route path="/my-issues" element={session.userId ? <MyIssues {...mine} /> : <Navigate to="/" replace />} />
+          <Route path="/reviews" element={<Reviews key={session.userId} session={session} onLogin={openLogin} />} />
           <Route path="/about" element={<About />} />
-          <Route path="/badges" element={<Badges />} /> {/* ✅ new route */}
+          <Route path="/badges" element={<Badges key={session.userId} userId={session.userId} onLogin={openLogin} />} />
 
           {/* Protected Admin Route */}
           <Route
             path="/admin-dashboard"
             element={
-              <ProtectedRoute role={role} requiredRole="admin">
-                <AdminDashboard />
-              </ProtectedRoute>
+              role === "admin"
+                ? <AdminDashboard key={session.userId} session={session} onExpired={endAdmin} />
+                : <Navigate to="/" replace />
             }
           />
         </Routes>

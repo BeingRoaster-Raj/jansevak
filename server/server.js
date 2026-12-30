@@ -2,7 +2,7 @@ import express from "express"
 import mongoose from "mongoose"
 import cors from "cors"
 import dotenv from "dotenv"
-import path from "path"
+
 
 import reviewRoutes from "./routes/reviews.js"
 import issueRoutes from "./routes/Issues.js"
@@ -24,9 +24,15 @@ app.use("/api/issues", issueRoutes)
 app.use("/uploads", express.static("uploads"))
 
 // MongoDB Connection
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB Connected"))
-  .catch(err => console.error("❌ DB Error:", err))
+try {
+  await mongoose.connect(process.env.MONGO_URI, {
+    serverSelectionTimeoutMS: 12000,
+    ...(process.env.LOCAL_API ? { autoCreate: false, autoIndex: false } : {}),
+  })
+} catch {
+  console.error("Could not connect to MongoDB. Check MONGO_URI and database access.")
+  process.exit(1)
+}
 
 // Test route
 app.get("/", (req, res) => {
@@ -34,4 +40,4 @@ app.get("/", (req, res) => {
 })
 
 const PORT = process.env.PORT || 5000
-app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`))
+app.listen(PORT, process.env.LOCAL_API ? "127.0.0.1" : undefined, () => console.log(`🚀 Server running on port ${PORT}`))

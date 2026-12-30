@@ -1,0 +1,133 @@
+import { useEffect, useState } from "react"
+import { categories } from "../categories"
+import JanIcon from "./JanIcon"
+import "./report.css"
+
+function PhotoPreview({ file }) {
+  const [url, setUrl] = useState("")
+  useEffect(() => {
+    const src = URL.createObjectURL(file)
+    setUrl(src)
+    return () => URL.revokeObjectURL(src)
+  }, [file])
+  return url && <img src={url} alt="Selected issue photo" className="jsv-preview" />
+}
+
+export default function ReportForm({ category, onSubmit }) {
+  const [photo, setPhoto] = useState(null)
+  const [location, setLocation] = useState("")
+  const [locating, setLocating] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+  const [success, setSuccess] = useState(false)
+
+  function locate() {
+    setError("")
+    if (!navigator.geolocation) return setError("Enter the address manually. Location access is unavailable.")
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      const { latitude, longitude } = coords
+      const fallback = latitude + ", " + longitude
+      try {
+        const url = new URL("https://nominatim.openstreetmap.org/reverse")
+        url.search = new URLSearchParams({ lat: latitude, lon: longitude, format: "json" })
+        const response = await fetch(url, { signal: AbortSignal.timeout(10000) })
+        if (!response.ok) throw new Error()
+        setLocation((await response.json()).display_name || fallback)
+      } catch {
+        setLocation(fallback)
+      } finally {
+        setLocating(false)
+      }
+    }, () => {
+      setLocating(false)
+      setError("Could not find your location. Enter a street or landmark instead.")
+    }, { timeout: 12000 })
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    if (saving || locating) return
+    const form = event.currentTarget
+    const data = new FormData(form)
+    for (const key of ["title", "description", "location"]) {
+      const value = data.get(key).trim()
+      if (!value) {
+        form.elements.namedItem(key).focus()
+        return setError("Fill in the highlighted field with more than spaces.")
+      }
+      data.set(key, value)
+    }
+    if (photo) data.set("photo", photo)
+    setSaving(true)
+    setError("")
+    try {
+      await onSubmit(data)
+      form.reset()
+      setPhoto(null)
+      setLocation("")
+      setSuccess(true)
+    } catch {
+      setError("Could not submit your report. Your details are still here. Please try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className="jsv-report" onSubmit={submit} onChange={() => setSuccess(false)}>
+      <h1><JanIcon name="report" />Report an <span>issue</span></h1>
+      <p>Describe the problem and where to find it. Only the photo is optional.</p>
+      <fieldset disabled={saving} className="jsv-panels">
+        <section>
+          <h2><span>01</span> Issue details</h2>
+          <fieldset>
+            <legend>Category</legend>
+            <div className="jsv-options">
+              {categories.map(item => (
+                <label key={item}>
+                  <input type="radio" name="category" value={item} required
+                    defaultChecked={item === category} className="sr-only" />
+                  <JanIcon name={item} size={36} />{item}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label htmlFor="issue-title">Issue title</label>
+          <input id="issue-title" name="title" required placeholder="Broken street light near the park" />
+          <label htmlFor="issue-description">Description</label>
+          <textarea id="issue-description" name="description" required rows={4}
+            placeholder="What happened? How long has it been a problem?" />
+        </section>
+        <section>
+          <h2><span>02</span> Location &amp; photo</h2>
+          <label htmlFor="issue-location">Street or landmark</label>
+          <textarea id="issue-location" name="location" rows={2} required
+            readOnly={locating} value={location} onChange={e => setLocation(e.target.value)}
+            placeholder="Street, neighbourhood and city" />
+          <button className="jsv-locate" type="button" onClick={locate} disabled={locating}>
+            <JanIcon name="pin" size={18} />{locating ? "Finding location..." : "Use my location"}
+          </button>
+          <p>Check the address before submitting. Other residents can see your report.</p>
+          <label htmlFor="issue-photo">Photo (optional)</label>
+          <div className="jsv-upload">
+            {photo && <PhotoPreview file={photo} />}
+            <input id="issue-photo" type="file" accept="image/*"
+              onChange={e => setPhoto(e.target.files[0] || null)} />
+            {photo && <button type="button" onClick={e => {
+              e.currentTarget.form.elements.namedItem("issue-photo").value = ""
+              setPhoto(null)
+            }}>Remove photo</button>}
+          </div>
+          <p>Avoid including faces or personal details.</p>
+        </section>
+      </fieldset>
+      <div className="jsv-send">
+        <div role="status">{error || (success && "Report submitted. Status: Initiated. Track updates in My Issues.")}</div>
+        <button className="jsv-login" disabled={saving || locating}>
+          {saving ? "Submitting..." : "Submit report"} <JanIcon name="arrow" size={19} />
+        </button>
+      </div>
+    </form>
+  )
+}

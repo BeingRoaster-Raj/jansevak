@@ -1,28 +1,58 @@
+import { useState } from "react"
 import { format } from "timeago.js"
+import { request } from "../api"
+import { statuses } from "../issueStatus"
+import "./issues.css"
 
-function IssueCard({ title, description, category, location, imageUrl, createdAt }) {
+export default function IssueCard({ _id, title, description, category, location, imageUrl,
+  createdAt, status = statuses[0], statusChangedAt, statusUnread, refresh }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const stage = statuses.indexOf(status)
+
+  async function markRead() {
+    setBusy(true)
+    setError(false)
+    try {
+      await request("/issues/" + _id + "/read", "PATCH", { statusChangedAt })
+    } catch {
+      setError(true)
+    } finally {
+      refresh()
+      setBusy(false)
+    }
+  }
+
   return (
-    <div className="bg-gray-300 shadow rounded-lg p-4 flex flex-col h-full">
-      {imageUrl && (
-        <img
-          src={imageUrl}
-          alt={title}
-          className="w-full h-28 object-cover rounded"
-        />
-      )}
-      <div className="flex-1">
-        <h3 className="font-bold text-gray-800 text-lg">{title}</h3>
-        <p className="text-gray-600 text-sm">{description}</p>
-        <p className="text-sm text-blue-600 mt-1">📍 {location}</p>
-        <div className="flex justify-between items-center mt-2 text-xs">
-          <span className="text-xs text-gray-500">Category: {category}</span>
-          <span className="text-xs text-gray-400">
-            {createdAt ? format(createdAt) : "Just now"}
-          </span>
+    <article className="issue-card" data-unread={Boolean(refresh && statusUnread)}>
+      {imageUrl && <img src={imageUrl} alt={title} loading="lazy" />}
+      <div className="issue-details">
+        <div className="account-row">
+          <strong>{category}</strong>
+          <span className="issue-stage" data-stage={stage}>{status}</span>
         </div>
+        <h3>{title}</h3>
+        <p>{description}</p>
+        <p><strong>Location</strong> {location}</p>
+        {refresh && <ol aria-label="Report progress">
+          {statuses.map((label, index) => (
+            <li key={label} data-reached={index <= stage} aria-current={stage === index ? "step" : undefined}>
+              {label}
+            </li>
+          ))}
+        </ol>}
+        <small>
+          {createdAt && <time dateTime={createdAt}>Reported {format(createdAt)}</time>}
+          {statusChangedAt && <time dateTime={statusChangedAt}>Updated {new Date(statusChangedAt).toLocaleString()}</time>}
+        </small>
+        {refresh && statusUnread && (
+          <div className="account-row issue-update">
+            <strong>New update</strong>
+            <button disabled={busy} onClick={markRead}>{busy ? "Saving..." : "Mark as read"}</button>
+          </div>
+        )}
+        {error && statusUnread && <p role="alert">Could not mark this update as read. Try again.</p>}
       </div>
-    </div>
+    </article>
   )
 }
-
-export default IssueCard

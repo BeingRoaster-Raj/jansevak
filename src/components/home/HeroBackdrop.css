@@ -1,0 +1,153 @@
+.jsv-hero-band,
+.jsv-inner-page {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Keep the artwork at viewport scale even on long lists of reports. */
+.jsv-page-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.jsv-inner-page > .jsv-home {
+  background: transparent;
+}
+.jsv-page-backdrop .jsv-sky {
+  position: sticky;
+  inset: 0 auto auto;
+  height: 100vh;
+  height: 100svh;
+  max-height: 100%;
+}
+.jsv-page-backdrop .jsv-sky .map {
+  opacity: 0.48;
+}
+.jsv-page-backdrop .jsv-sky .town {
+  opacity: 0.42;
+}
+.jsv-page-backdrop .jsv-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #ffffff52 20% 80%, transparent);
+}
+.jsv-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at 22% 43%,
+      #fffdf2 1%,
+      #f9fcf2c9 24%,
+      transparent 53%
+    ),
+    radial-gradient(ellipse at 71% 54%, #ffedb7 0%, transparent 35%),
+    linear-gradient(117deg, #cbf0e6, #e4f8ef 38%, #d3eefb 72%, #aee6da);
+}
+.jsv-sky svg,
+.jsv-sky .grain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.jsv-sky .map {
+  mask-image: linear-gradient(
+    90deg,
+    #000,
+    transparent 22%,
+    transparent 39%,
+    #000 54%
+  );
+}
+.jsv-sky .town {
+  top: auto;
+  height: 46%;
+  opacity: 0.68;
+}
+.jsv-sky .wave {
+  top: auto;
+  height: 12%;
+}
+.jsv-sky .grain {
+  opacity: 0.055;
+  mix-blend-mode: multiply;
+}
+.jsv-home .jsv-secondary {
+  background: #ffffffeb;
+}
+.jsv-home .jsv-kicker {
+  background: #d6f1e7;
+  border: 1px solid #bedfd4;
+}
+.jsv-home .jsv-categories {
+  padding-top: 24px;
+}
+.jsv-sky i {
+  position: absolute;
+  background: #fffefa;
+  border-radius: 50%;
+  box-shadow: 0 0 7px white;
+  animation: jsv-float 7s ease-in-out infinite alternate;
+}
+@keyframes jsv-float {
+  from {
+    opacity: 0.28;
+    transform: translate(-4px, 8px);
+  }
+  to {
+    opacity: 0.96;
+    transform: translate(8px, -21px);
+  }
+}
+@media (max-width: 850px) {
+  .jsv-sky .town {
+    height: 29%;
+  }
+  .jsv-sky .wave {
+    height: 6%;
+  }
+  .jsv-sky .map {
+    width: 155%;
+    height: 53%;
+    top: 47%;
+    left: -49%;
+    opacity: 0.75;
+    mask-image: linear-gradient(transparent, #000 33%);
+  }
+  .jsv-sky {
+    background:
+      radial-gradient(ellipse at 13% 26%, #fffdf1 3%, transparent 52%),
+      radial-gradient(ellipse at 50% 75%, #fff2c3, transparent 37%),
+      linear-gradient(155deg, #dcf4eb, #def3fc 50%, #b1e6d7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jsv-sky i {
+    animation: none;
+  }
+}
+
+/* Move only the skyline as the page scrolls. Unsupported browsers keep it still. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .jsv-sky .skyline {
+      animation: jsv-skyline linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 400px;
+    }
+  }
+}
+@keyframes jsv-skyline {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(16.55%);
+  }
+}

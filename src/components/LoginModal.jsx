@@ -1,183 +1,98 @@
-import { useState } from "react"
+import JanIcon from "./JanIcon"
+import { useEffect, useRef, useState } from "react"
 import { auth, googleProvider, facebookProvider } from "../Firebase"
-import { signInWithPopup, signInWithEmailAndPassword } from "firebase/auth"
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup } from "firebase/auth"
+import "./account.css"
 
-function LoginModal({ onClose, onLogin }) {
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [error, setError] = useState("")
+const labels = { login: "Log in", signup: "Create account", reset: "Send reset email" }
+const messages = {
+  "auth/invalid-credential": "Check your email and password.",
+  "auth/email-already-in-use": "This email already has an account. Try logging in.",
+  "auth/weak-password": "Choose a stronger password.",
+  "auth/unauthorized-domain": "This address is not enabled in Firebase. Try localhost or contact the site owner.",
+  "auth/operation-not-allowed": "This sign-in method is not enabled. Try another method.",
+  "auth/popup-closed-by-user": "The login window was closed.",
+  "auth/popup-blocked": "Allow pop-ups for this site and try again.",
+  "auth/too-many-requests": "Too many attempts. Try again later.",
+}
 
-  // 🔹 Admin Login
-  const handleAdminLogin = async () => {
+export default function LoginModal({ onClose, onGoogleStart }) {
+  const dialog = useRef(null)
+  const [mode, setMode] = useState("login")
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState("")
+  const reset = mode === "reset"
+  useEffect(() => {
+    const modal = dialog.current
+    modal.showModal()
+    return () => modal.close()
+  }, [])
+
+  function switchTo(value) {
+    setMode(value)
+    setNotice("")
+  }
+
+  async function run(action) {
+    if (busy) return
+    setBusy(true)
+    setNotice("")
     try {
-      const res = await fetch("http://localhost:5000/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: email, password }),
-      })
-
-      const data = await res.json()
-
-      if (res.ok) {
-        localStorage.setItem("userId", "admin")
-        localStorage.setItem("role", "admin") // ✅ save role
-        onLogin("admin")
-        onClose()
-      } else {
-        setError(data.message || "Invalid admin credentials")
-      }
-    } catch (err) {
-      setError("Server error, try again later")
+      await action()
+      if (reset) setNotice("If an account exists, check your inbox for a reset link.")
+      else onClose()
+    } catch (error) {
+      setNotice(messages[error.code] || (error.status ? error.message : "Could not connect. Check your connection and try again."))
+    } finally {
+      setBusy(false)
     }
   }
 
-  // 🔹 Email login
-  const handleEmailLogin = async () => {
-    try {
-      const userCred = await signInWithEmailAndPassword(auth, email, password)
-      const user = userCred.user
-      localStorage.setItem("userId", user.uid)
-      localStorage.setItem("role", "user") // ✅ save role
-      onLogin("user")
-      onClose()
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
-  // 🔹 Google login
-  const handleGoogleLogin = async () => {
-    try {
-      const result = await signInWithPopup(auth, googleProvider)
-      localStorage.setItem("userId", result.user.uid)
-      localStorage.setItem("role", "user") // ✅ save role
-      onLogin("user")
-      onClose()
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-
-  // 🔹 Facebook login
-  const handleFacebookLogin = async () => {
-    try {
-      const result = await signInWithPopup(auth, facebookProvider)
-      localStorage.setItem("userId", result.user.uid)
-      localStorage.setItem("role", "user") // ✅ save role
-      onLogin("user")
-      onClose()
-    } catch (err) {
-      setError(err.message)
-    }
+  function submit(event) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const login = form.get("login").trim()
+    const password = form.get("password")
+    run(async () => {
+      if (reset) await sendPasswordResetEmail(auth, login)
+      else if (mode === "signup") await createUserWithEmailAndPassword(auth, login, password)
+      else await signInWithEmailAndPassword(auth, login, password)
+    })
   }
 
   return (
-    <div className="fixed inset-0 bg-white/20 backdrop-blur-md flex items-center justify-center z-50">
-      <div className="bg-white p-6 rounded-xl shadow-lg w-96">
-        <h2 className="text-xl font-bold mb-4">
-          {isAdmin ? "Admin Login" : "Login / Signup"}
-        </h2>
-
-        {/* USER LOGIN / SIGNUP */}
-        {!isAdmin ? (
-          <>
-            <button
-              onClick={handleGoogleLogin}
-              className="w-full bg-red-500 text-white p-2 rounded mb-2"
-            >
-              Login with Google
-            </button>
-
-            <button
-              onClick={handleFacebookLogin}
-              className="w-full bg-blue-600 text-white p-2 rounded mb-2"
-            >
-              Login with Facebook
-            </button>
-
-            <input
-              type="email"
-              placeholder="Enter your Email"
-              className="w-full border-2 border-gray-300 focus:border-blue-600 rounded-lg p-2 outline-none text-gray-900 placeholder-gray-500 mb-2"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              type="password"
-              placeholder="Enter your Password"
-              className="w-full border-2 border-gray-300 focus:border-blue-600 rounded-lg p-2 outline-none text-gray-900 placeholder-gray-500 mb-2"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-
-            <button
-              onClick={handleEmailLogin}
-              className="w-full bg-green-500 text-white p-2 rounded mb-2"
-            >
-              Login with Email
-            </button>
-
-            <p
-              onClick={() => setIsAdmin(true)}
-              className="text-sm text-blue-600 cursor-pointer text-center mt-4"
-            >
-              Login as Admin
-            </p>
-          </>
-        ) : (
-          <>
-            {/* ADMIN LOGIN */}
-            <div className="mb-3">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Username
-              </label>
-              <input
-                type="text"
-                placeholder="Enter Admin Username"
-                className="w-full border-2 border-blue-400 focus:border-blue-600 rounded-lg p-2 outline-none text-gray-900 placeholder-gray-500"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="mb-3">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Password
-              </label>
-              <input
-                type="password"
-                placeholder="Enter Admin Password"
-                className="w-full border-2 border-blue-400 focus:border-blue-600 rounded-lg p-2 outline-none text-gray-900 placeholder-gray-500"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-
-            <button
-              onClick={handleAdminLogin}
-              className="w-full bg-purple-600 text-white p-2 rounded-lg hover:bg-purple-700 transition"
-            >
-              Login as Admin
-            </button>
-
-            <p
-              onClick={() => setIsAdmin(false)}
-              className="text-sm text-gray-600 cursor-pointer text-center mt-3"
-            >
-              Back to User Login
-            </p>
-          </>
-        )}
-
-        {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
-
-        <button onClick={onClose} className="mt-4 text-gray-600">
-          Close
-        </button>
+    <dialog className="account" ref={dialog} aria-labelledby="login-heading"
+      onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
+      <div className="account-row">
+        <h2 id="login-heading"><JanIcon name="login" />{labels[mode]}</h2>
+        <button aria-label="Close" disabled={busy} onClick={onClose}>&times;</button>
       </div>
-    </div>
+      <fieldset disabled={busy}>
+        <form key={mode} onSubmit={submit}>
+          <label>Email
+            <input name="login" type="email" autoComplete="username" required />
+          </label>
+          {!reset && <label>Password
+            <input name="password" type="password" minLength={mode === "signup" ? 6 : undefined}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"} required />
+          </label>}
+          <button className="account-primary">{busy ? "Please wait..." : labels[mode]}</button>
+        </form>
+        {notice && <p role="status">{notice}</p>}
+        {mode === "login" && <button onClick={() => switchTo("reset")}>Forgot password?</button>}
+        {!reset && (
+          <div className="account-row">
+            <button onClick={() => run(() => { onGoogleStart(); return signInWithPopup(auth, googleProvider) })}>Google</button>
+            <button onClick={() => run(() => signInWithPopup(auth, facebookProvider))}>Facebook</button>
+          </div>
+        )}
+        {mode === "login" && <p>Approved admins can sign in with Google.</p>}
+        <div className="account-row">
+          {mode === "login" ? <>
+            <button onClick={() => switchTo("signup")}>Create account</button>
+          </> : <button onClick={() => switchTo("login")}>Back to login</button>}
+        </div>
+      </fieldset>
+    </dialog>
   )
 }
-
-export default LoginModal

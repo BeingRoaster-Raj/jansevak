@@ -1,11 +1,20 @@
-export default function BadgeCard({ icon, label, achieved }) {
+import JanIcon from "./JanIcon"
+
+export default function BadgeCard({ badge, count, next }) {
+  const { title, goal, icon } = badge
+  const earned = count !== null && count >= goal
   return (
-    <div
-      className={`p-4 rounded text-center transition shadow 
-      ${achieved ? "bg-green-500 text-white" : "bg-white text-gray-700"}`}
-    >
-      <span className="text-2xl">{icon}</span>
-      <p className="mt-1 font-medium">{label}</p>
-    </div>
+    <li className="bd-card" data-next={next}>
+      <JanIcon name={"medal-" + icon} size={78} />
+      <div>
+        <h3>{title}</h3>
+        <p>{goal.toLocaleString()} {goal === 1 ? "report" : "reports"}</p>
+        {count !== null && (
+          <span className={earned ? "bd-earned" : ""}>
+            {earned ? "Earned" : next ? "Up next" : "Locked"}
+          </span>
+        )}
+      </div>
+    </li>
   )
 }

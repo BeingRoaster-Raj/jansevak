@@ -1,63 +1,102 @@
-import { useState } from "react"
-import { Link } from "react-router-dom"
-import LoginModal from "./LoginModal"
+import { useEffect, useRef, useState } from "react"
+import { NavLink } from "react-router-dom"
+import Brand from "./Brand"
+import JanIcon from "./JanIcon"
 
-export default function Navbar({ role, setRole }) {
-  const [showLogin, setShowLogin] = useState(false)
+export default function Navbar({ role, unread, onLogin, onLogout }) {
+  const [open, setOpen] = useState(false)
+  const bar = useRef(null)
+  const toggle = useRef(null)
+  const links = [
+    ["/", "Home"],
+    ["/report", "Report Issue"],
+    ["/reviews", "Reviews"],
+    ...(role ? [["/my-issues", "My Issues"]] : []),
+    ["/badges", "Badges"],
+    ["/about", "About"],
+    ...(role === "admin" ? [["/admin-dashboard", "Admin"]] : []),
+  ]
+
+  useEffect(() => {
+    if (!open) return
+    function dismiss(event) {
+      if (!bar.current.contains(event.target)) setOpen(false)
+    }
+    function escape(event) {
+      if (event.key === "Escape") {
+        setOpen(false)
+        toggle.current.focus()
+      }
+    }
+    document.addEventListener("pointerdown", dismiss)
+    document.addEventListener("focusin", dismiss)
+    document.addEventListener("keydown", escape)
+    return () => {
+      document.removeEventListener("pointerdown", dismiss)
+      document.removeEventListener("focusin", dismiss)
+      document.removeEventListener("keydown", escape)
+    }
+  }, [open])
 
   return (
-    <nav className="bg-blue-600 p-4 flex justify-between items-center text-white shadow-md">
-      {/* Logo + Brand */}
-      <div className="flex items-center gap-2">
-        {/* Replace /logo.png with your logo file */}
-        <img
-          src="/jansevak-img.jpeg"
-          alt="Jansevak Logo"
-          className="w-10 h-10 object-contain"
-        />
-        <h1 className="font-extrabold text-4xl tracking-wide">Jansevak</h1>
-      </div>
-
-      {/* Links */}
-      <ul className="flex gap-6 text-xl ">
-        <li><Link to="/">Home</Link></li>
-        <li><Link to="/report">Report Issue</Link></li>
-        <li><Link to="/reviews">Reviews</Link></li>
-         <li><Link to="/badges">Badges</Link></li> 
-        <li><Link to="/about">About</Link></li>
-        {role === "admin" && <li><Link to="/admin-dashboard">Admin</Link></li>}
-      </ul>
-
-      {/* Auth Section */}
-      {!role ? (
+    <header className="jsv-header">
+      <div
+        className="jsv-navbox"
+        ref={bar}
+        onClick={(event) => {
+          if (event.target.closest("a")) setOpen(false)
+        }}
+      >
+        <Brand />
         <button
-          onClick={() => setShowLogin(true)}
-          className="bg-white text-blue-600 px-4 py-2 rounded hover:bg-gray-200 transition"
+          className="jsv-menu"
+          ref={toggle}
+          aria-label="Menu"
+          aria-expanded={open}
+          aria-controls="primary-links"
+          onClick={() => setOpen(!open)}
         >
-          Login / Signup
+          <JanIcon name={open ? "close" : "menu"} size={18} />
+          {!open && unread > 0 && (
+            <span className="issues-count">{unread}</span>
+          )}
         </button>
-      ) : (
-        <div className="flex gap-4 items-center">
-          <span>{role === "admin" ? "Admin" : "User"}</span>
-          <button
-            onClick={() => setRole(null)}
-            className="bg-red-500 px-3 py-1 rounded hover:bg-red-600 transition"
-          >
-            Logout
-          </button>
-        </div>
-      )}
-
-      {/* Login Modal */}
-      {showLogin && (
-        <LoginModal
-          onClose={() => setShowLogin(false)}
-          onLogin={(roleType) => {
-            setRole(roleType) // "user" or "admin"
-            setShowLogin(false)
+        <nav
+          aria-label="Main"
+          id="primary-links"
+          className={open ? "jsv-links is-open" : "jsv-links"}
+        >
+          {links.map(([to, label]) => (
+            <NavLink key={to} to={to} end>
+              <JanIcon name={label} size={18} />
+              {label}
+              {to === "/my-issues" && unread > 0 && (
+                <span
+                  className="issues-count"
+                  aria-label={unread + " unread updates"}
+                >
+                  {unread}
+                </span>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+        <button
+          className="jsv-signin"
+          onClick={() => {
+            setOpen(false)
+            if (role) onLogout()
+            else onLogin()
           }}
-        />
-      )}
-    </nav>
+        >
+          <JanIcon name="user" size={18} />
+          {role
+            ? role === "admin"
+              ? "Admin · Logout"
+              : "User · Logout"
+            : "Login / Signup"}
+        </button>
+      </div>
+    </header>
   )
 }

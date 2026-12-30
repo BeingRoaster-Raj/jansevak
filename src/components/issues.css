@@ -1,0 +1,39 @@
+.my-issues { min-height: 75vh }
+.my-issues h1 { font-size: clamp(32px, 4vw, 48px); margin: 0 }
+.my-issues header { margin-bottom: 20px }
+.my-issues .jsv-login, .my-issues button { font-size: 14px; font-weight: 700 }
+.my-issues button { cursor: pointer; color: #066357; text-decoration: underline }
+.issues-count {
+  display: inline-block; background: var(--accent); color: white; font-size: 12px;
+  margin-left: 5px; padding: 2px 7px; border-radius: 20px;
+}
+.issue-card {
+  min-width: 0; overflow: hidden; border: 1px solid #dbe6e5;
+  background: white; border-radius: 18px; overflow-wrap: anywhere;
+}
+.issue-card[data-unread=true] { border-color: #087568 }
+.issue-card img { height: 180px; width: 100%; object-fit: cover }
+.issue-details { padding: 22px; font-size: 14px }
+.issue-details h3 { font-size: 20px; font-weight: 800; margin: 14px 0 6px }
+.issue-details p { max-width: none; margin: 6px 0 }
+.issue-stage { border-radius: 24px; padding: 6px 12px; font-weight: 700; background: #e7f1ff; color: #285b9d }
+.issue-stage[data-stage="1"] { background: #fff2dc; color: #854506 }
+.issue-stage[data-stage="2"] { background: #def4ed; color: #075d50 }
+.issue-details ol { display: flex; gap: 4px; margin-top: 20px }
+.issue-details li {
+  flex: 1; font-size: 12px; text-align: center; border-top: 6px solid #dbe6e5;
+  padding-top: 6px; color: #526579;
+}
+.issue-details li[data-reached=true] { border-color: #087568; color: #075d50 }
+.issue-details li[aria-current] { font-weight: 800 }
+.issue-details small { display: grid; gap: 4px; font-size: 12px; color: #526579; margin-top: 18px }
+.issue-update { margin-top: 16px; padding: 12px; background: #eaf8f4; color: #075d50; border-radius: 10px }
+.issue-select { display: grid; gap: 4px; font-size: 13px; font-weight: 700 }
+.issue-select select {
+  border-radius: 8px; background: #f4faf9; border: 1px solid #aacac4;
+  padding: 10px; color: #075d50; font-size: 15px; cursor: pointer;
+}
+@media (min-width: 851px) and (max-width: 1040px) {
+  .jsv-bar ul { gap: 10px; font-size: 13px }
+  .jsv-bar .jsv-brand { font-size: 20px }
+}
