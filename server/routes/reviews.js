@@ -1,3 +1,4 @@
+import { requireAccount } from "../auth.js"
 import express from "express"
 import Review from "../models/Review.js"
 
@@ -14,9 +15,10 @@ router.get("/", async (req, res) => {
 })
 
 // ➕ POST new review (requires login)
-router.post("/", async (req, res) => {
+router.post("/", requireAccount, async (req, res) => {
   try {
-    const { name, review, rating, userId, role } = req.body
+    const { name, review, rating } = req.body
+    const { userId } = req
 
     if (!userId) {
       return res
@@ -33,10 +35,10 @@ router.post("/", async (req, res) => {
 })
 
 // ✏️ PUT update review (only by same user or admin)
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireAccount, async (req, res) => {
   try {
     const { id } = req.params
-    const { userId, role } = req.body
+    const { userId } = req
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" })
@@ -48,13 +50,14 @@ router.put("/:id", async (req, res) => {
     }
 
     // ✅ Allow if same user OR admin
-    if (review.userId !== userId && role !== "admin") {
+    if (review.userId !== userId && !req.admin) {
       return res
         .status(403)
         .json({ message: "Forbidden. You cannot edit this review." })
     }
 
-    const updatedReview = await Review.findByIdAndUpdate(id, req.body, {
+    const updatedReview = await Review.findByIdAndUpdate(id, { review: req.body.review }, {
+      runValidators: true,
       new: true,
     })
     res.json(updatedReview)
@@ -64,10 +67,10 @@ router.put("/:id", async (req, res) => {
 })
 
 // ❌ DELETE review (only by same user or admin)
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", requireAccount, async (req, res) => {
   try {
     const { id } = req.params
-    const { userId, role } = req.body
+    const { userId } = req
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" })
@@ -79,7 +82,7 @@ router.delete("/:id", async (req, res) => {
     }
 
     // ✅ Allow if same user OR admin
-    if (review.userId !== userId && role !== "admin") {
+    if (review.userId !== userId && !req.admin) {
       return res
         .status(403)
         .json({ message: "Forbidden. You cannot delete this review." })

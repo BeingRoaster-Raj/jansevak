@@ -1,494 +1,175 @@
-import { useState, useEffect } from "react"
-import { motion } from "framer-motion"
+import JanIcon from "../components/JanIcon"
+import { api, accountHeaders } from "../api"
+import { useEffect, useState } from "react"
 import ReviewCard from "../components/ReviewCards"
+import "../components/reviews.css"
 
-function Reviews() {
-  const [reviews, setReviews] = useState([])
-  const [formData, setFormData] = useState({ name: "", review: "", rating: 5 })
-  const [filterRating, setFilterRating] = useState("all")
+const endpoint = api + "/reviews"
+const ratings = [5, 4, 3, 2, 1]
 
-  // ✅ Check if user is logged in
-  const userId = localStorage.getItem("userId")
+function Composer({ onPost }) {
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState("")
 
-  // 🔹 Fetch existing reviews
-  useEffect(() => {
-    fetch(`https://jansevak-2.onrender.com/api/reviews`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch reviews")
-        return res.json()
-      })
-      .then((data) => setReviews(data))
-      .catch((err) => console.error("❌ Error fetching reviews:", err))
-  }, [])
-
-  const handleChange = (e) => {
-    const { name, value } = e.target
-    setFormData({ ...formData, [name]: value })
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-
-    if (!userId) {
-      alert("🚫 Please log in before submitting a review.")
-      return
-    }
-
+  async function submit(event) {
+    event.preventDefault()
+    if (saving) return
+    const form = event.currentTarget
+    const data = new FormData(form)
+    const name = data.get("name").trim()
+    const review = data.get("review").trim()
+    if (!name || !review) return setMessage("Enter your name and review.")
+    setSaving(true)
+    setMessage("")
     try {
-      const res = await fetch(`https://jansevak-2.onrender.com/api/reviews`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, userId }),
-      })
-
-      if (!res.ok) {
-        const errorText = await res.text()
-        throw new Error(`Server Error: ${errorText}`)
-      }
-
-      const newReview = await res.json()
-      setReviews([newReview, ...reviews])
-      setFormData({ name: "", review: "", rating: 5 })
-      alert("✅ Review submitted successfully!")
-    } catch (err) {
-      console.error("❌ Error submitting review:", err)
-      alert("Failed to submit review. Check console for details.")
+      await onPost({ name, review, rating: Number(data.get("rating")) })
+      form.reset()
+      setMessage("Your review was posted.")
+    } catch {
+      setMessage("Could not post your review. Please try again.")
+    } finally {
+      setSaving(false)
     }
-  }
-
-  // Calculate stats
-  const avgRating = reviews.length > 0 
-    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-    : 0
-
-  const ratingCounts = [5, 4, 3, 2, 1].map(rating => 
-    reviews.filter(r => r.rating === rating).length
-  )
-
-  // Filter reviews
-  const filteredReviews = filterRating === "all" 
-    ? reviews 
-    : reviews.filter(r => r.rating === parseInt(filterRating))
-
-  // 🚫 Block UI if not logged in
-  if (!userId) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50 flex items-center justify-center p-6 relative overflow-hidden">
-        {/* Background Decorations */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-10">
-          <motion.div
-            animate={{ rotate: 360 }}
-            transition={{ duration: 40, repeat: Infinity, ease: "linear" }}
-            className="absolute top-10 left-10 text-9xl"
-          >
-            ⭐
-          </motion.div>
-          <motion.div
-            animate={{ y: [0, -30, 0] }}
-            transition={{ duration: 6, repeat: Infinity }}
-            className="absolute bottom-20 right-20 text-9xl"
-          >
-            💬
-          </motion.div>
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="bg-white rounded-3xl shadow-2xl p-12 text-center max-w-2xl relative z-10"
-        >
-          <div className="text-7xl mb-6">🚫</div>
-          <h2 className="text-3xl font-bold text-gray-800 mb-4">Please Log In</h2>
-          <p className="text-gray-600 text-lg mb-8">
-            You must log in before submitting a review. However, you can still read existing reviews!
-          </p>
-
-          {/* Show existing reviews even when not logged in */}
-          <div className="mt-12 text-left">
-            <h3 className="text-2xl font-bold text-gray-800 mb-6 text-center">Recent Reviews</h3>
-            {reviews.length === 0 ? (
-              <div className="bg-gray-50 rounded-2xl p-8 text-center">
-                <div className="text-5xl mb-3">📝</div>
-                <p className="text-gray-500">No reviews yet.</p>
-              </div>
-            ) : (
-              <div className="space-y-4 max-h-96 overflow-y-auto">
-                {reviews.slice(0, 3).map((rev) => (
-                  <div key={rev._id} className="bg-gray-50 rounded-2xl p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-semibold text-gray-800">{rev.name}</h4>
-                      <span className="text-yellow-500">{"⭐".repeat(rev.rating)}</span>
-                    </div>
-                    <p className="text-gray-600 text-sm">{rev.review}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </motion.div>
-      </div>
-    )
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50 p-6 relative overflow-hidden">
-      {/* Animated Background Elements */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {/* Floating Stars */}
-        <motion.div
-          animate={{ 
-            y: [0, -20, 0],
-            rotate: [0, 10, 0]
-          }}
-          transition={{ duration: 4, repeat: Infinity }}
-          className="absolute top-20 left-10 text-6xl opacity-20"
-        >
-          ⭐
-        </motion.div>
-        
-        <motion.div
-          animate={{ 
-            y: [0, -25, 0],
-            rotate: [0, -10, 0]
-          }}
-          transition={{ duration: 5, repeat: Infinity, delay: 1 }}
-          className="absolute top-40 right-20 text-5xl opacity-20"
-        >
-          ⭐
-        </motion.div>
+    <form className="rv-panel rv-compose" onSubmit={submit} onChange={() => setMessage("")}>
+      <h2>Write a review</h2>
+      <fieldset disabled={saving}>
+        <label>Display name<input name="name" required placeholder="Your public name" /></label>
+        <label>Rating
+          <select name="rating">
+            {ratings.map(n => <option key={n} value={n}>{n} {n === 1 ? "star" : "stars"}</option>)}
+          </select>
+        </label>
+        <label>Your review
+          <textarea name="review" required rows={4} placeholder="What worked well? What could improve?" />
+        </label>
+        <button className="jsv-login">{saving ? "Posting..." : "Post review"}</button>
+      </fieldset>
+      {message && <p role="status">{message}</p>}
+    </form>
+  )
+}
 
-        <motion.div
-          animate={{ 
-            y: [0, -15, 0],
-            scale: [1, 1.1, 1]
-          }}
-          transition={{ duration: 3.5, repeat: Infinity, delay: 0.5 }}
-          className="absolute bottom-32 left-1/4 text-6xl opacity-15"
-        >
-          ⭐
-        </motion.div>
+export default function Reviews({ session, onLogin }) {
+  const [reviews, setReviews] = useState([])
+  const [filter, setFilter] = useState(0)
+  const [status, setStatus] = useState("loading")
+  const [attempt, setAttempt] = useState(0)
 
-        <motion.div
-          animate={{ 
-            y: [0, -18, 0],
-            rotate: [0, 8, 0]
-          }}
-          transition={{ duration: 4.5, repeat: Infinity, delay: 2 }}
-          className="absolute top-1/2 right-1/3 text-5xl opacity-18"
-        >
-          ⭐
-        </motion.div>
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(endpoint, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error()
+        return response.json()
+      })
+      .then(data => {
+        if (!Array.isArray(data)) throw new Error()
+        if (controller.signal.aborted) return
+        setReviews(current => [...current, ...data.filter(item =>
+          !current.some(saved => saved._id === item._id)
+        )])
+        setStatus("ready")
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus("error")
+      })
+    return () => controller.abort()
+  }, [attempt])
 
-        {/* Speech Bubbles */}
-        <motion.div
-          animate={{ 
-            x: [0, 10, 0],
-            y: [0, -10, 0]
-          }}
-          transition={{ duration: 5, repeat: Infinity }}
-          className="absolute top-1/3 left-20 text-6xl opacity-15"
-        >
-          💬
-        </motion.div>
+  async function change(method, id, fields) {
+    const response = await fetch(id ? endpoint + "/" + encodeURIComponent(id) : endpoint, {
+      method,
+      headers: { ...await accountHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ ...fields, userId: session.userId, role: session.role }),
+    })
+    if (!response.ok) throw new Error()
+    if (method === "DELETE") {
+      setReviews(list => list.filter(item => item._id !== id))
+      return
+    }
+    const saved = await response.json()
+    if (method === "POST") {
+      setFilter(0)
+      setReviews(list => [saved, ...list.filter(item => item._id !== saved._id)])
+    } else {
+      setReviews(list => list.map(item => item._id === id ? saved : item))
+    }
+  }
 
-        <motion.div
-          animate={{ 
-            x: [0, -12, 0],
-            y: [0, 8, 0]
-          }}
-          transition={{ duration: 4, repeat: Infinity, delay: 1.5 }}
-          className="absolute bottom-1/3 right-20 text-5xl opacity-18"
-        >
-          💬
-        </motion.div>
+  const total = reviews.length
+  const average = reviews.reduce((sum, item) => sum + Number(item.rating), 0) / total
+  const visible = filter ? reviews.filter(item => Number(item.rating) === filter) : reviews
 
-        <motion.div
-          animate={{ 
-            scale: [1, 1.15, 1]
-          }}
-          transition={{ duration: 3, repeat: Infinity, delay: 1 }}
-          className="absolute top-2/3 left-1/3 text-4xl opacity-15"
-        >
-          💬
-        </motion.div>
-
-        {/* Sparkles */}
-        <motion.div
-          animate={{ 
-            rotate: [0, 180, 360],
-            scale: [1, 1.2, 1]
-          }}
-          transition={{ duration: 6, repeat: Infinity }}
-          className="absolute top-1/4 right-1/4 text-5xl opacity-20"
-        >
-          ✨
-        </motion.div>
-
-        <motion.div
-          animate={{ 
-            rotate: [0, -180, -360],
-            scale: [1, 1.15, 1]
-          }}
-          transition={{ duration: 7, repeat: Infinity, delay: 2 }}
-          className="absolute bottom-1/4 left-1/2 text-6xl opacity-15"
-        >
-          ✨
-        </motion.div>
-
-        {/* Thumbs Up/Hearts */}
-        <motion.div
-          animate={{ 
-            y: [0, -12, 0],
-            rotate: [0, -5, 0]
-          }}
-          transition={{ duration: 4, repeat: Infinity, delay: 0.8 }}
-          className="absolute top-1/2 left-12 text-5xl opacity-15"
-        >
-          👍
-        </motion.div>
-
-        <motion.div
-          animate={{ 
-            y: [0, -15, 0],
-            scale: [1, 1.1, 1]
-          }}
-          transition={{ duration: 3.5, repeat: Infinity }}
-          className="absolute bottom-1/2 right-16 text-6xl opacity-18"
-        >
-          ❤️
-        </motion.div>
-
-        <motion.div
-          animate={{ 
-            y: [0, -10, 0],
-            rotate: [0, 10, 0]
-          }}
-          transition={{ duration: 5, repeat: Infinity, delay: 1.5 }}
-          className="absolute top-3/4 right-1/3 text-4xl opacity-15"
-        >
-          💖
-        </motion.div>
-
-        {/* Gradient Blobs */}
-        <div className="absolute top-20 left-10 w-72 h-72 bg-purple-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-pulse"></div>
-        <div className="absolute top-40 right-20 w-72 h-72 bg-pink-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-pulse" style={{ animationDelay: '700ms' }}></div>
-        <div className="absolute -bottom-8 left-40 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-pulse" style={{ animationDelay: '1000ms' }}></div>
-        <div className="absolute top-1/2 right-1/3 w-64 h-64 bg-yellow-200 rounded-full mix-blend-multiply filter blur-xl opacity-25 animate-pulse" style={{ animationDelay: '1500ms' }}></div>
-      </div>
-
-      <div className="max-w-6xl mx-auto relative z-10">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-12"
-        >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-            className="text-8xl mb-6"
-          >
-            ⭐
-          </motion.div>
-          <h1 className="text-5xl md:text-7xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 via-pink-600 to-red-600 mb-4">
-            Reviews & Feedback
-          </h1>
-          <p className="text-gray-700 text-xl">
-            Share your experience and help us improve
-          </p>
-        </motion.div>
-
-        {/* Stats Overview */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="bg-white rounded-3xl shadow-2xl p-8 mb-12 border-2 border-purple-100"
-        >
-          <div className="grid md:grid-cols-3 gap-8">
-            {/* Average Rating */}
-            <div className="text-center">
-              <motion.div 
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ delay: 0.5, type: "spring" }}
-                className="text-7xl font-extrabold text-purple-600 mb-2"
-              >
-                {avgRating}
-              </motion.div>
-              <div className="text-yellow-500 text-3xl mb-2">
-                {"⭐".repeat(Math.round(avgRating))}
-              </div>
-              <div className="text-gray-700 font-semibold">Average Rating</div>
-              <div className="text-sm text-gray-500 mt-1">
-                Based on {reviews.length} reviews
-              </div>
-            </div>
-
-            {/* Rating Distribution */}
-            <div className="md:col-span-2">
-              <h3 className="font-bold text-gray-800 mb-4 text-lg">Rating Distribution</h3>
-              {[5, 4, 3, 2, 1].map((rating, idx) => (
-                <div key={rating} className="flex items-center gap-3 mb-3">
-                  <div className="text-sm font-semibold text-gray-700 w-16 flex items-center gap-1">
-                    <span>{rating}</span>
-                    <span className="text-yellow-500">⭐</span>
+  return (
+    <div className="jsv-home rv-page">
+      <div className="jsv-wrap">
+        <h1><JanIcon name="rating" />Community <span>reviews</span></h1>
+        <p>Read what residents think about JanSevak and share your experience.</p>
+        <div className="rv-layout">
+          <aside>
+            <section className="rv-panel">
+              <h2>Overall rating</h2>
+              {status === "ready" ? (
+                <>
+                  <div className="rv-score">
+                    <strong>{total ? average.toFixed(1) : "–"}</strong>
+                    <div>out of 5<p>{total} {total === 1 ? "review" : "reviews"}</p></div>
                   </div>
-                  <div className="flex-1 bg-gray-200 rounded-full h-4 overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ 
-                        width: reviews.length > 0 
-                          ? `${(ratingCounts[idx] / reviews.length) * 100}%` 
-                          : '0%' 
-                      }}
-                      transition={{ duration: 1, delay: 0.5 + idx * 0.1 }}
-                      className="bg-gradient-to-r from-yellow-400 via-orange-400 to-orange-500 h-full rounded-full"
-                    />
-                  </div>
-                  <div className="text-sm font-semibold text-gray-600 w-12 text-right">
-                    {ratingCounts[idx]}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </motion.div>
-
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Review Form */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-            className="lg:col-span-1"
-          >
-            <form
-              onSubmit={handleSubmit}
-              className="bg-white shadow-2xl rounded-3xl p-8 sticky top-6 border-2 border-purple-100"
-            >
-              <div className="flex items-center gap-3 mb-6">
-                <div className="text-4xl">✍️</div>
-                <h2 className="text-2xl font-bold text-gray-800">Leave a Review</h2>
-              </div>
-
-              {/* Name */}
-              <div className="mb-6">
-                <label className="block text-gray-700 font-semibold mb-2">
-                  Your Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  placeholder="Enter your name"
-                  className="w-full border-2 border-gray-200 rounded-xl p-4 focus:border-purple-500 focus:outline-none transition-all"
-                  required
-                />
-              </div>
-
-              {/* Review */}
-              <div className="mb-6">
-                <label className="block text-gray-700 font-semibold mb-2">
-                  Your Review <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  name="review"
-                  value={formData.review}
-                  onChange={handleChange}
-                  placeholder="Share your experience..."
-                  className="w-full border-2 border-gray-200 rounded-xl p-4 focus:border-purple-500 focus:outline-none transition-all"
-                  rows="5"
-                  required
-                />
-              </div>
-
-              {/* Rating */}
-              <div className="mb-6">
-                <label className="block text-gray-700 font-semibold mb-2">
-                  Rating <span className="text-red-500">*</span>
-                </label>
-                <select
-                  name="rating"
-                  value={formData.rating}
-                  onChange={handleChange}
-                  className="w-full border-2 border-gray-200 rounded-xl p-4 focus:border-purple-500 focus:outline-none transition-all cursor-pointer"
-                >
-                  <option value={5}>⭐⭐⭐⭐⭐ Excellent (5)</option>
-                  <option value={4}>⭐⭐⭐⭐ Good (4)</option>
-                  <option value={3}>⭐⭐⭐ Average (3)</option>
-                  <option value={2}>⭐⭐ Poor (2)</option>
-                  <option value={1}>⭐ Terrible (1)</option>
-                </select>
-              </div>
-
-              {/* Submit Button */}
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                type="submit"
-                className="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-red-600 text-white px-8 py-4 rounded-xl hover:shadow-2xl transition-all font-bold text-lg"
-              >
-                🚀 Submit Review
-              </motion.button>
-            </form>
-          </motion.div>
-
-          {/* Reviews List */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 }}
-            className="lg:col-span-2"
-          >
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-3xl font-bold text-gray-800">User Reviews</h2>
-              
-              {/* Filter */}
-              <select
-                value={filterRating}
-                onChange={(e) => setFilterRating(e.target.value)}
-                className="border-2 border-gray-200 rounded-xl px-4 py-3 focus:border-purple-500 focus:outline-none cursor-pointer font-semibold"
-              >
-                <option value="all">All Ratings</option>
-                <option value="5">⭐ 5 Stars</option>
-                <option value="4">⭐ 4 Stars</option>
-                <option value="3">⭐ 3 Stars</option>
-                <option value="2">⭐ 2 Stars</option>
-                <option value="1">⭐ 1 Star</option>
+                  {ratings.map(n => {
+                    const count = reviews.filter(item => Number(item.rating) === n).length
+                    return (
+                      <button key={n} className="rv-bar" aria-pressed={filter === n}
+                        aria-label={n + " stars, " + count + " reviews"}
+                        onClick={() => setFilter(filter === n ? 0 : n)}>
+                        <span>{n} <b aria-hidden="true">&#9733;</b></span>
+                        <span className="rv-track"><span style={{ width: (100 * count / (total || 1)) + "%" }} /></span>
+                        {count}
+                      </button>
+                    )
+                  })}
+                </>
+              ) : <p>{status === "loading" ? "Loading ratings..." : "Rating unavailable"}</p>}
+            </section>
+            {session.userId ? <Composer onPost={fields => change("POST", null, fields)} /> : (
+              <section className="rv-panel rv-invite">
+                <h2>Share your experience</h2>
+                <p>How did reporting an issue go for you?</p>
+                <button className="jsv-login" onClick={onLogin}>Log in to write a review</button>
+              </section>
+            )}
+          </aside>
+          <section>
+            <div className="rv-row">
+              <h2>Latest reviews</h2>
+              <select aria-label="Filter by rating" value={filter} onChange={e => setFilter(Number(e.target.value))}>
+                <option value={0}>All ratings</option>
+                {ratings.map(n => <option key={n} value={n}>{n} {n === 1 ? "star" : "stars"}</option>)}
               </select>
             </div>
-
-            {filteredReviews.length === 0 ? (
-              <div className="bg-white rounded-3xl shadow-xl p-12 text-center border-2 border-gray-100">
-                <div className="text-7xl mb-4">📝</div>
-                <p className="text-gray-500 text-lg">
-                  {filterRating === "all" 
-                    ? "No reviews yet. Be the first to review!" 
-                    : `No ${filterRating}-star reviews found.`}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {filteredReviews.map((rev, idx) => (
-                  <motion.div
-                    key={rev._id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.6 + idx * 0.1 }}
-                  >
-                    <ReviewCard {...rev} />
-                  </motion.div>
-                ))}
-              </div>
-            )}
-          </motion.div>
+            <div aria-live="polite">
+              {status === "loading" && <p className="rv-panel">Loading reviews...</p>}
+              {status === "error" && (
+                <div className="rv-panel">Could not load reviews. <button className="rv-link"
+                  onClick={() => { setStatus("loading"); setAttempt(n => n + 1) }}>Try again</button>
+                </div>
+              )}
+              {status === "ready" && !visible.length && (
+                <div className="rv-panel">
+                  {filter ? <>No {filter}-star reviews yet. <button className="rv-link" onClick={() => setFilter(0)}>Show all</button></>
+                    : "No reviews yet. Be the first to share your experience."}
+                </div>
+              )}
+            </div>
+            {visible.map(item => (
+              <ReviewCard key={item._id} item={item} onChange={change}
+                canManage={Boolean(session.userId) && (session.userId === item.userId || ["admin", "superadmin"].includes(session.role))} />
+            ))}
+          </section>
         </div>
       </div>
     </div>
   )
 }
-
-export default Reviews

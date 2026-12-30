@@ -1,0 +1,345 @@
+.jsv-header,
+.jsv-footer {
+  font:
+    14px/1.55 Jakarta,
+    sans-serif;
+  color: #132e47;
+}
+.jsv-header button {
+  cursor: pointer;
+}
+.jsv-links a,
+.jsv-signin {
+  white-space: nowrap;
+}
+.jsv-menu {
+  position: relative;
+}
+.jsv-menu .issues-count {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+}
+.jsv-header svg {
+  flex-shrink: 0;
+}
+.jsv-header .jsv-signin {
+  order: 2;
+}
+
+.jsv-header {
+  position: relative;
+  z-index: 3;
+  height: 0;
+  top: 18px;
+}
+.jsv-navbox,
+.jsv-word,
+.jsv-links,
+.jsv-links a,
+.jsv-signin,
+.jsv-menu,
+.jsv-social,
+.jsv-social a,
+.jsv-meta,
+.jsv-meta a {
+  display: flex;
+  align-items: center;
+}
+.jsv-navbox {
+  position: relative;
+  width: min(1232px, 94%);
+  margin: auto;
+  justify-content: space-between;
+  background: #ffffffed;
+  box-shadow:
+    0 12px 38px #14465414,
+    0 2px 4px #1144400e;
+  border: 1px solid white;
+  backdrop-filter: blur(18px);
+  padding: 13px 19px;
+  border-radius: 24px;
+}
+.jsv-word {
+  gap: 4px;
+  font-size: 26px;
+  letter-spacing: -1.2px;
+  font-weight: 800;
+  line-height: 1;
+}
+.jsv-word b {
+  color: #078372;
+  font-weight: 800;
+}
+.jsv-links {
+  gap: 4px;
+}
+.jsv-links a,
+.jsv-signin,
+.jsv-menu {
+  gap: 8px;
+  font-weight: 700;
+  padding: 12px 15px;
+  border-radius: 14px;
+  transition: background 0.2s;
+}
+.jsv-links a.active,
+.jsv-links a:hover,
+.jsv-menu:hover {
+  color: #026b5e;
+  background: #dbf6ed;
+}
+.jsv-links a.active[href="/"] svg {
+  fill: #038574;
+  stroke: #038574;
+}
+.jsv-links a:not(.active) svg {
+  color: #527280;
+}
+.jsv-signin {
+  cursor: pointer;
+  color: white;
+  background: linear-gradient(130deg, #0a917b, #016558);
+  box-shadow:
+    0 4px 10px #03837330,
+    inset 0 -2px #02584c66;
+  padding-inline: 19px;
+}
+.jsv-signin:hover {
+  background: #07584d;
+}
+.jsv-menu {
+  display: none;
+}
+.jsv-hero-band,
+.jsv-inner-page {
+  padding-top: 94px;
+}
+.jsv-city {
+  width: 100%;
+  height: clamp(65px, 7.65vw, 135px);
+  display: block;
+}
+.jsv-ocean {
+  background:
+    radial-gradient(ellipse at 2% 110%, #11665f, transparent 47%),
+    linear-gradient(#103946, #0a2435);
+  color: white;
+}
+.jsv-cols {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.2fr 1fr;
+  gap: 40px;
+  padding: 40px 0;
+}
+.jsv-ocean .jsv-word {
+  margin-left: -6px;
+  width: fit-content;
+}
+.jsv-ocean .jsv-word b,
+.jsv-ocean a:hover {
+  color: #68e7c5;
+}
+.jsv-ocean .jsv-word img {
+  filter: drop-shadow(0 0 8px #67eec15e);
+}
+.jsv-ocean p {
+  max-width: 295px;
+  color: #c0dada;
+  line-height: 1.8;
+  margin-top: 14px;
+}
+.jsv-ocean h3 {
+  font-size: 12px;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: #76e6ce;
+  font-weight: 800;
+  margin: 6px 0 15px;
+}
+.jsv-cols nav > a {
+  display: block;
+  width: fit-content;
+  margin: 9px 0;
+  color: #e4f2f4;
+  font-weight: 600;
+}
+.jsv-cols nav > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.jsv-creator strong {
+  font-size: 19px;
+}
+.jsv-social {
+  gap: 10px;
+  margin-top: 14px;
+}
+.jsv-social a {
+  background: #ffffff0c;
+  border: 1px solid #ffffff33;
+  padding: 10px;
+  border-radius: 12px;
+}
+.jsv-social a:hover {
+  background: #ffffff18;
+}
+.jsv-meta {
+  border-top: 1px solid #ffffff30;
+  justify-content: space-between;
+  padding: 19px 0;
+  color: #b9d2d7;
+  font-size: 13px;
+}
+.jsv-meta a {
+  font-weight: 700;
+  gap: 10px;
+  color: white;
+}
+.jsv-meta svg {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  background: #1d4b54;
+  border-radius: 50%;
+}
+
+@media (max-width: 1080px) {
+  .jsv-menu {
+    order: 3;
+    display: flex;
+    padding: 11px;
+    background: #eaf6f3;
+    cursor: pointer;
+  }
+  .jsv-links {
+    max-height: calc(100dvh - 110px);
+    overflow: auto;
+    display: none;
+    position: absolute;
+    top: calc(100% + 9px);
+    left: 0;
+    right: 0;
+    padding: 12px;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 10px 24px #18344227;
+  }
+  .jsv-links.is-open {
+    display: block;
+  }
+  .jsv-signin {
+    margin-left: auto;
+    margin-right: 10px;
+  }
+  .jsv-cols {
+    grid-template-columns: 1.6fr 1fr 1.2fr 1fr;
+    gap: 20px;
+  }
+}
+@media (max-width: 720px) {
+  .jsv-header {
+    top: 12px;
+  }
+  .jsv-navbox {
+    padding: 10px;
+    border-radius: 18px;
+  }
+  .jsv-navbox .jsv-word {
+    font-size: 21px;
+    gap: 1px;
+  }
+  .jsv-navbox .jsv-word img {
+    width: 31px;
+    height: 31px;
+  }
+  .jsv-signin {
+    font-size: 12px;
+    padding: 10px 11px;
+    gap: 5px;
+    margin-right: 7px;
+    border-radius: 11px;
+  }
+  .jsv-signin svg {
+    width: 15px;
+  }
+  .jsv-menu {
+    padding: 10px;
+    border-radius: 11px;
+  }
+  .jsv-hero-band,
+  .jsv-inner-page {
+    padding-top: 83px;
+  }
+  .jsv-cols {
+    grid-template-columns: 1fr 1fr;
+    padding: 25px 0;
+    gap: 20px;
+  }
+  .jsv-intro,
+  .jsv-creator {
+    grid-column: 1/-1;
+  }
+  .jsv-creator {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .jsv-creator h3 {
+    margin: 0 0 4px;
+  }
+  .jsv-social {
+    grid-column: 2;
+    grid-row: 1/3;
+    margin: 0;
+    gap: 6px;
+  }
+  .jsv-social a {
+    padding: 9px;
+  }
+  .jsv-meta {
+    font-size: 11px;
+    gap: 8px;
+  }
+  .jsv-meta a {
+    gap: 5px;
+  }
+  .jsv-meta svg {
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+  }
+  .jsv-ocean p {
+    max-width: 335px;
+    margin-top: 10px;
+  }
+  .jsv-city {
+    height: 58px;
+  }
+}
+@media (max-width: 370px) {
+  .jsv-signin svg {
+    display: none;
+  }
+  .jsv-navbox .jsv-word {
+    font-size: 18px;
+  }
+  .jsv-signin {
+    padding: 9px;
+  }
+  .jsv-meta span {
+    max-width: 155px;
+  }
+}
+
+@media (min-width: 1081px) {
+  .jsv-links:has([href="/my-issues"]) a {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}
+@media (min-width: 1081px) and (max-width: 1220px) {
+  .jsv-links:has([href="/admin-dashboard"]) a svg {
+    display: none;
+  }
+}

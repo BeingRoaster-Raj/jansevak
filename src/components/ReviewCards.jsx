@@ -1,97 +1,53 @@
 import { useState } from "react"
+import { format } from "timeago.js"
 
-function ReviewCard({ _id, name, review, rating, userId }) {
-  const loggedInUserId = localStorage.getItem("userId")
-  const role = localStorage.getItem("role") || "user"
+export default function ReviewCard({ item, canManage, onChange }) {
+  const { _id, name, review, rating, createdAt } = item
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(review)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
 
-  const [isEditing, setIsEditing] = useState(false)
-  const [editedReview, setEditedReview] = useState(review)
-
-  const handleDelete = async () => {
+  async function save(method) {
+    if (method === "DELETE" && !window.confirm("Permanently delete this review?")) return
+    setBusy(true)
+    setError("")
     try {
-      const res = await fetch(`http://localhost:5000/api/reviews/${_id}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: loggedInUserId, role }),
-      })
-      if (res.ok) {
-        window.location.reload() // refresh reviews
-      }
-    } catch (err) {
-      console.error("❌ Error deleting review:", err)
-    }
-  }
-
-  const handleUpdate = async () => {
-    try {
-      const res = await fetch(`http://localhost:5000/api/reviews/${_id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ review: editedReview, userId: loggedInUserId, role }),
-      })
-      if (res.ok) {
-        setIsEditing(false)
-        window.location.reload()
-      }
-    } catch (err) {
-      console.error("❌ Error updating review:", err)
+      await onChange(method, _id, editing ? { review: draft.trim() } : {})
+      setEditing(false)
+    } catch {
+      setError("Could not save this change. Please try again.")
+    } finally {
+      setBusy(false)
     }
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-md p-4 max-w-sm">
-      <h3 className="text-lg font-semibold text-gray-800">{name}</h3>
-
-      {isEditing ? (
-        <textarea
-          className="w-full border rounded-lg p-2 mb-2"
-          value={editedReview}
-          onChange={(e) => setEditedReview(e.target.value)}
-        />
-      ) : (
-        <p className="text-gray-600 mt-2">{review}</p>
-      )}
-
-      <p className="text-yellow-500 mt-2">⭐ {rating}/5</p>
-
-      {/* Show edit/delete if user owns review OR admin */}
-      {(loggedInUserId === userId || role === "admin") && (
-        <div className="flex gap-2 mt-3">
-          {isEditing ? (
-            <>
-              <button
-                onClick={handleUpdate}
-                className="bg-green-500 text-white px-3 py-1 rounded"
-              >
-                Save
-              </button>
-              <button
-                onClick={() => setIsEditing(false)}
-                className="bg-gray-400 text-white px-3 py-1 rounded"
-              >
-                Cancel
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                onClick={() => setIsEditing(true)}
-                className="bg-blue-500 text-white px-3 py-1 rounded"
-              >
-                Edit
-              </button>
-              <button
-                onClick={handleDelete}
-                className="bg-red-500 text-white px-3 py-1 rounded"
-              >
-                Delete
-              </button>
-            </>
-          )}
+    <article className="rv-panel">
+      <div className="rv-row">
+        <div className="rv-author">
+          <span aria-hidden="true">{name?.trim().charAt(0).toUpperCase()}</span>
+          <div><h3>{name}</h3>{createdAt && <time dateTime={createdAt}>{format(createdAt)}</time>}</div>
         </div>
+        <span className="rv-stars" role="img" aria-label={rating + " out of 5 stars"}>
+          {[1,2,3,4,5].map(n => <b key={n} className={n <= rating ? "rv-lit" : ""}>&#9733;</b>)}
+        </span>
+      </div>
+      {editing
+        ? <textarea aria-label="Edit review" rows={4} disabled={busy} value={draft} onChange={e => setDraft(e.target.value)} />
+        : <p>{review}</p>}
+      {canManage && (
+        <fieldset disabled={busy} className="rv-actions">
+          {editing ? <>
+            <button disabled={!draft.trim()} onClick={() => save("PUT")}>Save</button>
+            <button onClick={() => { setEditing(false); setError("") }}>Cancel</button>
+          </> : <>
+            <button onClick={() => { setDraft(review); setEditing(true); setError("") }}>Edit</button>
+            <button className="rv-delete" onClick={() => save("DELETE")}>Delete</button>
+          </>}
+        </fieldset>
       )}
-    </div>
+      {error && <p role="alert">{error}</p>}
+    </article>
   )
 }
-
-export default ReviewCard
