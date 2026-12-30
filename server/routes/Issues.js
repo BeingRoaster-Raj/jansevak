@@ -1,64 +1,38 @@
 import { publicList } from "../cache.js"
 import { requireAdmin, requireAccount } from "../auth.js"
 import express from "express"
-import multer from "multer"
-import path from "path"
-import fs from "fs"
+import { limitReports, receivePhoto, savePhoto, removePhoto, InvalidPhoto } from "../reportImages.js"
 import Issue, { statuses } from "../models/Issue.js"
 import { pageOptions, readPage } from "../pagination.js"
 
 const router = express.Router()
 
-// 📂 Ensure uploads folder exists
-const uploadDir = "uploads"
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir)
-  console.log("📂 Created uploads folder")
-}
-
-// 📸 Multer setup
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir)
-  },
-  filename: (req, file, cb) => {
-    cb(null, Date.now() + path.extname(file.originalname))
-  },
-})
-const upload = multer({ storage })
-
-// ➕ POST: Create new issue
-router.post("/", requireAccount, upload.single("photo"), async (req, res) => {
-  try {
-    const { title, description, category, location } = req.body
-    const { userId } = req
-
-    // ✅ Require login
-    if (!userId) {
-      return res.status(401).json({ message: "Unauthorized. Please log in first." })
-    }
-
-    if (!title || !description || !location) {
-      return res.status(400).json({ message: "Missing required fields" })
-    }
-
-    const newIssue = new Issue({
-      title,
-      description,
-      category,
-      location,
-      userId, // ✅ now stored
-      imageUrl: req.file ? `/uploads/${req.file.filename}` : null,
-    })
-
-    const savedIssue = await newIssue.save()
-
-    await req.app.locals.listCache?.invalidate("issues")
-    res.json(savedIssue)
-  } catch (err) {
-    console.error("❌ Error saving issue:", err)
-    res.status(500).json({ message: "Server Error", error: err.message })
+router.post("/", requireAccount, limitReports, receivePhoto, async (req, res) => {
+  const { title, description, category, location } = req.body ?? {}
+  if (![title, description, location].every(value => typeof value === "string" && value.trim())) {
+    return res.status(400).json({ message: "Missing required fields" })
   }
+
+  const directory = req.app.locals.uploadDir ?? "uploads"
+  let imageUrl = null
+  let savedIssue
+  try {
+    if (req.file) imageUrl = await savePhoto(directory, req.file)
+    savedIssue = await new Issue({
+      title, description, category, location, userId: req.userId, imageUrl,
+    }).save()
+  } catch (error) {
+    await removePhoto(directory, imageUrl)
+    if (error instanceof InvalidPhoto) {
+      return res.status(415).json({ message: "Choose a valid JPEG, PNG or WebP photo up to 40 megapixels." })
+    }
+    if (error.name === "ValidationError") return res.status(400).json({ message: "Invalid report details." })
+    console.error("Report save failed", error.name)
+    return res.status(500).json({ message: "Could not save report." })
+  }
+
+  await req.app.locals.listCache?.invalidate("issues")
+  res.json(savedIssue)
 })
 
 // 📄 GET: All issues
@@ -130,6 +104,7 @@ router.get("/count/:userId", async (req, res) => {
 router.delete("/:id", requireAdmin, async (req, res) => {
   const removed = await Issue.findByIdAndDelete(req.params.id)
   if (!removed) return res.status(404).json({ message: "Issue no longer exists." })
+  await removePhoto(req.app.locals.uploadDir ?? "uploads", removed.imageUrl)
   await req.app.locals.listCache?.invalidate("issues")
   res.sendStatus(204)
 })

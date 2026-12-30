@@ -15,11 +15,26 @@ function PhotoPreview({ file }) {
 
 export default function ReportForm({ category, onSubmit }) {
   const [photo, setPhoto] = useState(null)
+  const [photoError, setPhotoError] = useState("")
   const [location, setLocation] = useState("")
   const [locating, setLocating] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
+
+  function choosePhoto(event) {
+    const input = event.target
+    const file = input.files[0]
+    setPhotoError("")
+    if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+        !/\.(jpe?g|png|webp)$/i.test(file.name) || !file.size || file.size > 5 * 1024 * 1024)) {
+      input.value = ""
+      setPhoto(null)
+      setPhotoError("Photo not attached. Choose a JPEG, PNG or WebP up to 5 MB.")
+      return
+    }
+    setPhoto(file || null)
+  }
 
   function locate() {
     setError("")
@@ -65,10 +80,11 @@ export default function ReportForm({ category, onSubmit }) {
       await onSubmit(data)
       form.reset()
       setPhoto(null)
+      setPhotoError("")
       setLocation("")
       setSuccess(true)
-    } catch {
-      setError("Could not submit your report. Your details are still here. Please try again.")
+    } catch (err) {
+      setError(err.userMessage || "Could not submit your report. Your details are still here. Please try again.")
     } finally {
       setSaving(false)
     }
@@ -112,14 +128,15 @@ export default function ReportForm({ category, onSubmit }) {
           <label htmlFor="issue-photo">Photo (optional)</label>
           <div className="jsv-upload">
             {photo && <PhotoPreview file={photo} />}
-            <input id="issue-photo" type="file" accept="image/*"
-              onChange={e => setPhoto(e.target.files[0] || null)} />
+            <input id="issue-photo" type="file" accept="image/jpeg,image/png,image/webp"
+              aria-describedby="photo-guidance" onChange={choosePhoto} />
             {photo && <button type="button" onClick={e => {
               e.currentTarget.form.elements.namedItem("issue-photo").value = ""
               setPhoto(null)
             }}>Remove photo</button>}
           </div>
-          <p>Avoid including faces or personal details.</p>
+          <p id="photo-guidance">JPEG, PNG or WebP up to 5 MB and 40 megapixels. Avoid faces and personal details.</p>
+          {photoError && <p role="alert">{photoError}</p>}
         </section>
       </fieldset>
       <div className="jsv-send">

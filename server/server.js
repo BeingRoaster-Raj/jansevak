@@ -24,8 +24,8 @@ app.use("/api/admin", adminRoutes)
 app.use("/api/reviews", reviewRoutes)
 app.use("/api/issues", issueRoutes)
 
-// Serve static uploads folder
-app.use("/uploads", reportImages("uploads"), express.static("uploads"))
+app.locals.uploadDir = "uploads"
+app.use("/uploads", reportImages(app.locals.uploadDir))
 
 // MongoDB Connection
 try {

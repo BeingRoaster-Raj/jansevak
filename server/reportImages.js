@@ -1,48 +1,174 @@
-import { mkdir, stat, rename, unlink } from "node:fs/promises"
-import path from "node:path"
+import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
+import { lstat, mkdir, open, readFile, rename, unlink } from "node:fs/promises"
+import path from "node:path"
+import { rateLimit } from "express-rate-limit"
+import multer from "multer"
 import sharp from "sharp"
 
-async function convert(source, cache, output) {
-  await mkdir(cache, { recursive: true })
-  const temp = path.join(cache, randomUUID() + ".webp")
+const maxBytes = 5 * 1024 * 1024
+const extensions = new Map([
+  [".jpg", "jpeg"], [".jpeg", "jpeg"], [".png", "png"], [".webp", "webp"],
+])
+const webpName = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/
+const legacyName = /^\d{1,16}\.(?:png|jpe?g|webp)$/i
+const formatOf = name => extensions.get(path.extname(name).toLowerCase())
+
+export class InvalidPhoto extends Error {}
+
+export const limitReports = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  keyGenerator: req => req.userId,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many report attempts. Please try again in 15 minutes." },
+})
+
+const parsePhoto = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: maxBytes, files: 1, fields: 6, parts: 8, fieldSize: 16384, fieldNameSize: 64 },
+  fileFilter(req, file, done) {
+    const format = formatOf(file.originalname)
+    if (!format || file.mimetype !== "image/" + format) return done(new InvalidPhoto())
+    done(null, true)
+  },
+}).single("photo")
+
+// Bound memory used by concurrent multipart requests, including image decoding.
+let activeUploads = 0
+export function receivePhoto(req, res, next) {
+  if (!req.is("multipart/form-data")) return next()
+  if (activeUploads >= 4) return res.status(503).json({ message: "Photo uploads are busy. Try again shortly." })
+  activeUploads++
+  res.once("close", () => { activeUploads-- })
+  parsePhoto(req, res, error => {
+    if (!error) return next()
+    if (error.code === "LIMIT_FILE_SIZE") return res.status(413).json({ message: "Photos must be under 5 MB." })
+    if (error instanceof InvalidPhoto) return res.status(415).json({ message: "Choose a JPEG, PNG or WebP photo." })
+    res.status(400).json({ message: "Invalid report. Attach only one photo." })
+  })
+}
+
+function signature(bytes) {
+  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "jpeg"
+  if (bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return "png"
+  if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP") return "webp"
+}
+
+async function encode(bytes, expected) {
+  if (!expected || signature(bytes) !== expected) throw new InvalidPhoto()
   try {
-    await sharp(source, { limitInputPixels: 40000000 })
-      .autoOrient()
-      .webp({ quality: 84 })
-      .toFile(temp)
-    await rename(temp, output)
-  } finally {
-    await unlink(temp).catch(() => {})
+    const image = sharp(bytes, { limitInputPixels: 40000000, failOn: "warning" })
+    const info = await image.metadata()
+    if (info.format !== expected || info.pages > 1) throw new InvalidPhoto()
+    // Decode and rewrite even WebP input. Never preserve embedded metadata.
+    const output = await image.autoOrient()
+      .resize(2048, 2048, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 84 }).toBuffer()
+    if (output.length > maxBytes) throw new InvalidPhoto()
+    return output
+  } catch {
+    throw new InvalidPhoto()
   }
 }
 
-// Keep stored report URLs valid. Only generate a derivative when requested.
+async function discard(file) {
+  try {
+    await unlink(file)
+  } catch (error) {
+    if (error.code !== "ENOENT") console.error("Could not clean up report photo", error.code)
+  }
+}
+
+async function writePhoto(directory, bytes) {
+  await mkdir(directory, { recursive: true })
+  const name = randomUUID() + ".webp"
+  const file = path.join(directory, name)
+  const handle = await open(file, "wx", 0o600)
+  try {
+    try {
+      await handle.writeFile(bytes)
+    } finally {
+      await handle.close()
+    }
+    return name
+  } catch (error) {
+    await discard(file)
+    throw error
+  }
+}
+
+export async function savePhoto(directory, file) {
+  const bytes = await encode(file.buffer, formatOf(file.originalname))
+  const name = await writePhoto(directory, bytes)
+  return "/uploads/" + name
+}
+
+export async function removePhoto(directory, url) {
+  if (!url?.startsWith("/uploads/")) return
+  const name = url.slice("/uploads/".length)
+  if (webpName.test(name)) await discard(path.join(directory, name))
+}
+
+async function checkFile(file) {
+  const info = await lstat(file)
+  if (!info.isFile() || info.size > maxBytes) throw new InvalidPhoto()
+  return info
+}
+
+// Old numeric URLs are retained, but only our own re-encoded copies are served.
 export function reportImages(directory) {
   const root = path.resolve(directory)
-  const cache = path.join(root, ".webp-cache")
+  const cache = path.join(root, ".webp-cache", "validated")
   const pending = new Map()
 
-  return async (req, res, next) => {
-    if (req.method !== "GET" || !/^\/\d+\.(?:png|jpe?g)$/i.test(req.path)) return next()
-    res.vary("Accept")
-    if (!req.get("Accept")?.includes("image/webp") || !req.accepts("image/webp")) return next()
-
-    const name = req.path.slice(1)
+  async function legacyPhoto(name) {
     const source = path.join(root, name)
+    const { mtimeMs } = await checkFile(source)
+    const output = path.join(cache, name + "." + mtimeMs + ".webp")
     try {
-      const { mtimeMs } = await stat(source)
-      const output = path.join(cache, name + "." + mtimeMs + ".webp")
-      if (!(await stat(output).catch(() => null))) {
-        if (!pending.has(output)) {
-          pending.set(output, convert(source, cache, output).finally(() => pending.delete(output)))
-        }
-        await pending.get(output)
+      await checkFile(output)
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error
+      const bytes = await encode(await readFile(source), formatOf(name))
+      const temp = path.join(cache, await writePhoto(cache, bytes))
+      try {
+        await rename(temp, output)
+      } finally {
+        await discard(temp)
       }
-      res.sendFile(output, { dotfiles: "allow" })
+    }
+    return output
+  }
+
+  return async (req, res) => {
+    if (!["GET", "HEAD"].includes(req.method)) return res.sendStatus(405)
+    const name = req.path.slice(1)
+    try {
+      let file
+      if (webpName.test(name)) {
+        file = path.join(root, name)
+        await checkFile(file)
+      } else if (legacyName.test(name)) {
+        if (!pending.has(name)) {
+          if (pending.size >= 4) return res.sendStatus(503)
+          pending.set(name, legacyPhoto(name).finally(() => pending.delete(name)))
+        }
+        file = await pending.get(name)
+      } else {
+        return res.sendStatus(404)
+      }
+      res.set({
+        "Content-Type": "image/webp",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      })
+      res.sendFile(file, { dotfiles: "allow" }, error => {
+        if (error && !res.headersSent) res.status(404).end()
+      })
     } catch {
-      // Unsupported input or read-only hosting: let express.static serve the original.
-      next()
+      res.sendStatus(404)
     }
   }
 }

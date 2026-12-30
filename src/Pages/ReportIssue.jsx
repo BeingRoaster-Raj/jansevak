@@ -21,7 +21,14 @@ function ReportIssue({ userId, onLogin, onCreated, personal }) {
       headers: await accountHeaders(),
       body: data,
     })
-    if (!response.ok) throw new Error("Report failed")
+    if (!response.ok) {
+      const error = new Error("Report failed")
+      if ([400, 413, 415, 429].includes(response.status)) {
+        const result = await response.json().catch(() => null)
+        if (typeof result?.message === "string") error.userMessage = result.message
+      }
+      throw error
+    }
     onCreated()
     setPage(1)
     refresh()
