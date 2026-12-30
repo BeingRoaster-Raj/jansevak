@@ -131,7 +131,7 @@ export default function Hero() {
           src={street}
           alt="A location marker on a neighbourhood street with homes and an auto-rickshaw"
           className="jsv-art" width="1280" height="960"
-          fetchPriority="high"
+          fetchPriority="high" decoding="async"
         />
         <LightParticles />
       </div>

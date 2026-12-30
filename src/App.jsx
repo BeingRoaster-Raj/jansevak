@@ -29,7 +29,7 @@ function App() {
   const location = useLocation()
   const isHome = location.pathname === "/"
   const navigation = useNavigationType()
-  const mine = useMyIssues(session?.userId, location.pathname)
+  const mine = useMyIssues(session?.userId)
 
   useEffect(() => {
     if (location.hash === "#how-it-works") {
@@ -91,7 +91,7 @@ function App() {
   return (
     <div id="page-top" className="flex flex-col min-h-screen">
       {accessError && <p role="status" className="text-center p-3">Could not check Google admin access. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>}
-      <Navbar key={location.pathname} unread={mine.issues.filter(issue => issue.statusUnread).length} role={role} onLogin={openLogin} onLogout={logout} />
+      <Navbar key={location.pathname} unread={mine.unread} role={role} onLogin={openLogin} onLogout={logout} />
       {showLogin && (
         <LoginModal
           onClose={() => setShowLogin(false)}
@@ -110,7 +110,7 @@ function App() {
           <Route path="/my-issues" element={session.userId ? <MyIssues {...mine} /> : <Navigate to="/" replace />} />
           <Route path="/reviews" element={<Reviews key={session.userId} session={session} onLogin={openLogin} />} />
           <Route path="/about" element={<About />} />
-          <Route path="/badges" element={<Badges key={session.userId} userId={session.userId} onLogin={openLogin} />} />
+          <Route path="/badges" element={<Badges mine={mine} key={session.userId} userId={session.userId} onLogin={openLogin} />} />
 
           {/* Protected Admin Route */}
           <Route

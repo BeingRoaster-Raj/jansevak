@@ -25,11 +25,12 @@ const paths = {
   down: "M12 4v16m-7-7 7 7 7-7",
 }
 
-export default function JanIcon({ name, size = 40 }) {
+export default function JanIcon({ name, size = 40, loading = "lazy" }) {
   const model = models[name] || name
   const src = images["../assets/pbr/" + model + ".webp"]
   if (src) {
-    return <img className="jsv-model" src={src} alt="" width={size} height={size} />
+    return <img className="jsv-model" src={src} alt="" width={size} height={size}
+      loading={loading} decoding="async" />
   }
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24"

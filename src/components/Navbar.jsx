@@ -47,7 +47,7 @@ export default function Navbar({ role, unread, onLogin, onLogout }) {
           if (event.target.closest("a")) setOpen(false)
         }}
       >
-        <Brand />
+        <Brand loading="eager" />
         <button
           className="jsv-menu"
           ref={toggle}

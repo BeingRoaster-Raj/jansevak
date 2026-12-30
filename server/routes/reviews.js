@@ -1,13 +1,25 @@
+import { publicList } from "../cache.js"
 import { requireAccount } from "../auth.js"
 import express from "express"
 import Review from "../models/Review.js"
+import { pageOptions, readPage } from "../pagination.js"
 
 const router = express.Router()
 
 // 📄 GET all reviews
 router.get("/", async (req, res) => {
   try {
-    const reviews = await Review.find().sort({ createdAt: -1 })
+    const options = pageOptions(req.query)
+    if (options === false) return res.status(400).json({ message: "Invalid pagination" })
+    if (options) {
+      const rating = Number(req.query.rating ?? 0)
+      if (!Number.isInteger(rating) || rating < 0 || rating > 5) {
+        return res.status(400).json({ message: "Invalid rating" })
+      }
+      return res.json(await publicList(req, "reviews", options,
+        () => readPage(Review, {}, options, { rating }), rating))
+    }
+    const reviews = await publicList(req, "reviews", options, () => Review.find().sort({ createdAt: -1 }))
     res.json(reviews)
   } catch (error) {
     res.status(500).json({ message: error.message })
@@ -28,6 +40,7 @@ router.post("/", requireAccount, async (req, res) => {
 
     const newReview = new Review({ name, review, rating, userId })
     await newReview.save()
+    await req.app.locals.listCache?.invalidate("reviews")
     res.json(newReview)
   } catch (error) {
     res.status(400).json({ message: error.message })
@@ -60,6 +73,7 @@ router.put("/:id", requireAccount, async (req, res) => {
       runValidators: true,
       new: true,
     })
+    await req.app.locals.listCache?.invalidate("reviews")
     res.json(updatedReview)
   } catch (error) {
     res.status(400).json({ message: error.message })
@@ -89,6 +103,7 @@ router.delete("/:id", requireAccount, async (req, res) => {
     }
 
     await Review.findByIdAndDelete(id)
+    await req.app.locals.listCache?.invalidate("reviews")
     res.json({ message: "Review deleted successfully" })
   } catch (error) {
     res.status(500).json({ message: error.message })

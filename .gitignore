@@ -1,4 +1,5 @@
 # Logs
+.webp-cache/
 logs
 *.log
 npm-debug.log*

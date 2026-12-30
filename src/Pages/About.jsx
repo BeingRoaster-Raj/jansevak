@@ -1,5 +1,5 @@
 import { profiles } from "../profiles"
-import portrait from "../assets/raj-anand.jpeg"
+import portrait from "../assets/raj-anand.webp"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import JanIcon from "../components/JanIcon"
@@ -72,7 +72,8 @@ export default function About() {
               <a className="jsv-secondary" href="#our-story">Our story <JanIcon name="down" size={17} /></a>
             </div>
           </div>
-          <img src={neighbourhood} alt="A miniature neighbourhood with a location marker" />
+          <img src={neighbourhood} width="1280" height="960" decoding="async"
+            alt="A miniature neighbourhood with a location marker" />
         </header>
 
         <section>
@@ -106,7 +107,8 @@ export default function About() {
               <li>
                 <span className="about-avatar" aria-hidden="true">
                   RA
-                  <img src={portrait} alt="" onError={event => { event.currentTarget.hidden = true }} />
+                  <img src={portrait} alt="" width="400" height="400" loading="lazy" decoding="async"
+                    onError={event => { event.currentTarget.hidden = true }} />
                 </span>
                 Raj Anand
               </li>

@@ -1,13 +1,13 @@
+import Pagination from "../components/Pagination"
 import JanIcon from "../components/JanIcon"
 import { Link } from "react-router-dom"
 import { api } from "../api"
 import IssueCard from "../components/IssueCard"
 
-export default function MyIssues({ issues, loading, error, refresh }) {
-  const unread = issues.filter(issue => issue.statusUnread).length
+export default function MyIssues({ issues, loading, error, refresh, unread, pagination }) {
   return (
     <div className="jsv-home jsv-reports my-issues">
-      <div className="jsv-wrap">
+      <div className="jsv-wrap" data-paged-list>
         <header className="account-row">
           <h1><JanIcon name="report" />My <span>Issues</span></h1>
           <Link className="jsv-login" to="/report">Report an issue</Link>
@@ -29,6 +29,7 @@ export default function MyIssues({ issues, loading, error, refresh }) {
                 : issue.imageUrl} />
           ))}
         </div>
+        <Pagination {...pagination} label="My issues" />
       </div>
     </div>
   )

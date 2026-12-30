@@ -1,0 +1,32 @@
+[data-paged-list] { scroll-margin-top: 18px }
+.jsv-pagination, .jsv-pagination > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.jsv-pagination {
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 24px;
+  color: #38566a;
+  font-size: 14px;
+  font-weight: 700;
+}
+.jsv-pagination > div > button {
+  background: white;
+  color: #075f55;
+  min-width: 38px;
+  height: 40px;
+  padding: 0 6px;
+  border: 1px solid #bddbd5;
+  border-radius: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.jsv-pagination button:first-child, .jsv-pagination button:last-child { font-size: 22px }
+.jsv-pagination button:enabled:hover { background: #dbf6ed }
+.jsv-pagination button[aria-current="page"] { background: #087568; border-color: #087568; color: white }
+.jsv-pagination button:disabled { opacity: .5; cursor: default }
+.jsv-pagination button:focus-visible { outline: 3px solid #1479be; outline-offset: 2px }

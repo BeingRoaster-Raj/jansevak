@@ -1,7 +1,9 @@
+import AdminList from "../components/AdminList"
 import JanIcon from "../components/JanIcon"
 import { statuses } from "../issueStatus"
 import SuperAdmin from "../components/SuperAdmin"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useDebouncedSearch } from "../useDebouncedSearch"
 import { request } from "../api"
 
 const names = { issues: "Issues", reviews: "Reviews", admin: "Super Admin" }
@@ -12,7 +14,7 @@ export default function AdminDashboard({ session, onExpired }) {
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
-  const [search, setSearch] = useState("")
+  const { search, setSearch, query } = useDebouncedSearch()
   const tabs = Object.keys(names)
 
   useEffect(() => {
@@ -86,10 +88,13 @@ export default function AdminDashboard({ session, onExpired }) {
     }, "Deleted successfully.")
   }
 
-  const rows = records[tab]?.filter(item =>
-    [item.username, item.title, item.name, item.description, item.location, item.category, item.status, item.review]
-      .join(" ").toLowerCase().includes(search.trim().toLowerCase())
-  )
+  const rows = useMemo(() => {
+    if (!query) return records[tab]
+    return records[tab]?.filter(item =>
+      [item.username, item.title, item.name, item.description, item.location, item.category, item.status, item.review]
+        .join(" ").toLowerCase().includes(query)
+    )
+  }, [records, tab, query])
 
   return (
     <div className="jsv-home admin-page">
@@ -113,7 +118,7 @@ export default function AdminDashboard({ session, onExpired }) {
           ))}
         </div>
         {tab === "admin" ? <SuperAdmin key={refresh} email={session.username} onExpired={onExpired} /> : (
-        <section>
+        <section data-paged-list>
           <div className="account-row">
             <h2>{names[tab]}</h2>
             <input type="search" aria-label="Search records" placeholder="Search records"
@@ -122,8 +127,9 @@ export default function AdminDashboard({ session, onExpired }) {
           <p role="status">{message}</p>
           {records[tab] === undefined && <p>Loading records...</p>}
           {records[tab] === null && <p role="alert">Unable to load records. Select Refresh to try again.</p>}
-          {rows?.length === 0 && <p>{search ? "No matching records." : "No records yet."}</p>}
-          {rows?.map(item => (
+          {rows?.length === 0 && <p>{query ? "No matching records." : "No records yet."}</p>}
+          {rows && <AdminList key={tab + query} rows={rows} label={names[tab]} busy={busy}>
+            {item => (
             <article className="account-row" key={item._id}>
               <div>
                 <h3>{item.username || item.title || item.name}</h3>
@@ -142,7 +148,8 @@ export default function AdminDashboard({ session, onExpired }) {
               )}
               <button disabled={busy} onClick={() => remove(item)}>Delete</button>
             </article>
-          ))}
+            )}
+          </AdminList>}
         </section>
         )}
       </div>

@@ -1,3 +1,5 @@
+import process from "node:process"
+import { configureCache } from "./cache.js"
 import express from "express"
 import mongoose from "mongoose"
 import cors from "cors"
@@ -7,9 +9,11 @@ import dotenv from "dotenv"
 import reviewRoutes from "./routes/reviews.js"
 import issueRoutes from "./routes/Issues.js"
 import adminRoutes from "./routes/admins.js"
+import { reportImages } from "./reportImages.js"
 
 dotenv.config()
 const app = express()
+configureCache(app, process.env.REDIS_URL, process.env.REDIS_PREFIX)
 
 // Middleware should always come first
 app.use(cors())
@@ -21,7 +25,7 @@ app.use("/api/reviews", reviewRoutes)
 app.use("/api/issues", issueRoutes)
 
 // Serve static uploads folder
-app.use("/uploads", express.static("uploads"))
+app.use("/uploads", reportImages("uploads"), express.static("uploads"))
 
 // MongoDB Connection
 try {

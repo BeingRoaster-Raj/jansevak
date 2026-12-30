@@ -1,6 +1,8 @@
+import Pagination from "../components/Pagination"
+import { usePagedList } from "../usePagedList"
 import JanIcon from "../components/JanIcon"
 import { api, accountHeaders } from "../api"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import ReviewCard from "../components/ReviewCards"
 import "../components/reviews.css"
 
@@ -53,31 +55,15 @@ function Composer({ onPost }) {
 }
 
 export default function Reviews({ session, onLogin }) {
-  const [reviews, setReviews] = useState([])
-  const [filter, setFilter] = useState(0)
-  const [status, setStatus] = useState("loading")
-  const [attempt, setAttempt] = useState(0)
+  const [filter, updateFilter] = useState(0)
+  const { items: visible, counts, loading, error, setPage, refresh, pagination } =
+    usePagedList("/reviews", { rating: filter })
+  const status = loading ? "loading" : error ? "error" : "ready"
 
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch(endpoint, { signal: controller.signal })
-      .then(response => {
-        if (!response.ok) throw new Error()
-        return response.json()
-      })
-      .then(data => {
-        if (!Array.isArray(data)) throw new Error()
-        if (controller.signal.aborted) return
-        setReviews(current => [...current, ...data.filter(item =>
-          !current.some(saved => saved._id === item._id)
-        )])
-        setStatus("ready")
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setStatus("error")
-      })
-    return () => controller.abort()
-  }, [attempt])
+  function setFilter(value) {
+    updateFilter(value)
+    setPage(1)
+  }
 
   async function change(method, id, fields) {
     const response = await fetch(id ? endpoint + "/" + encodeURIComponent(id) : endpoint, {
@@ -86,22 +72,12 @@ export default function Reviews({ session, onLogin }) {
       body: JSON.stringify({ ...fields, userId: session.userId, role: session.role }),
     })
     if (!response.ok) throw new Error()
-    if (method === "DELETE") {
-      setReviews(list => list.filter(item => item._id !== id))
-      return
-    }
-    const saved = await response.json()
-    if (method === "POST") {
-      setFilter(0)
-      setReviews(list => [saved, ...list.filter(item => item._id !== saved._id)])
-    } else {
-      setReviews(list => list.map(item => item._id === id ? saved : item))
-    }
+    if (method === "POST") setFilter(0)
+    refresh()
   }
 
-  const total = reviews.length
-  const average = reviews.reduce((sum, item) => sum + Number(item.rating), 0) / total
-  const visible = filter ? reviews.filter(item => Number(item.rating) === filter) : reviews
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
+  const average = ratings.reduce((sum, n) => sum + n * (counts[n] || 0), 0) / (total || 1)
 
   return (
     <div className="jsv-home rv-page">
@@ -112,14 +88,14 @@ export default function Reviews({ session, onLogin }) {
           <aside>
             <section className="rv-panel">
               <h2>Overall rating</h2>
-              {status === "ready" ? (
+              {status === "ready" || total > 0 ? (
                 <>
                   <div className="rv-score">
                     <strong>{total ? average.toFixed(1) : "–"}</strong>
                     <div>out of 5<p>{total} {total === 1 ? "review" : "reviews"}</p></div>
                   </div>
                   {ratings.map(n => {
-                    const count = reviews.filter(item => Number(item.rating) === n).length
+                    const count = counts[n] || 0
                     return (
                       <button key={n} className="rv-bar" aria-pressed={filter === n}
                         aria-label={n + " stars, " + count + " reviews"}
@@ -141,7 +117,7 @@ export default function Reviews({ session, onLogin }) {
               </section>
             )}
           </aside>
-          <section>
+          <section data-paged-list>
             <div className="rv-row">
               <h2>Latest reviews</h2>
               <select aria-label="Filter by rating" value={filter} onChange={e => setFilter(Number(e.target.value))}>
@@ -153,7 +129,7 @@ export default function Reviews({ session, onLogin }) {
               {status === "loading" && <p className="rv-panel">Loading reviews...</p>}
               {status === "error" && (
                 <div className="rv-panel">Could not load reviews. <button className="rv-link"
-                  onClick={() => { setStatus("loading"); setAttempt(n => n + 1) }}>Try again</button>
+                  onClick={refresh}>Try again</button>
                 </div>
               )}
               {status === "ready" && !visible.length && (
@@ -167,6 +143,7 @@ export default function Reviews({ session, onLogin }) {
               <ReviewCard key={item._id} item={item} onChange={change}
                 canManage={Boolean(session.userId) && (session.userId === item.userId || ["admin", "superadmin"].includes(session.role))} />
             ))}
+            <Pagination {...pagination} label="Reviews" />
           </section>
         </div>
       </div>

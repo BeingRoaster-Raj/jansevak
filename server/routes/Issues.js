@@ -1,9 +1,11 @@
+import { publicList } from "../cache.js"
 import { requireAdmin, requireAccount } from "../auth.js"
 import express from "express"
 import multer from "multer"
 import path from "path"
 import fs from "fs"
 import Issue, { statuses } from "../models/Issue.js"
+import { pageOptions, readPage } from "../pagination.js"
 
 const router = express.Router()
 
@@ -51,6 +53,7 @@ router.post("/", requireAccount, upload.single("photo"), async (req, res) => {
 
     const savedIssue = await newIssue.save()
 
+    await req.app.locals.listCache?.invalidate("issues")
     res.json(savedIssue)
   } catch (err) {
     console.error("❌ Error saving issue:", err)
@@ -61,7 +64,11 @@ router.post("/", requireAccount, upload.single("photo"), async (req, res) => {
 // 📄 GET: All issues
 router.get("/", async (req, res) => {
   try {
-    const issues = await Issue.find().sort({ createdAt: -1 })
+    const options = pageOptions(req.query)
+    if (options === false) return res.status(400).json({ message: "Invalid pagination" })
+    const issues = await publicList(req, "issues", options, () =>
+      options ? readPage(Issue, {}, options) : Issue.find().sort({ createdAt: -1 })
+    )
     res.json(issues)
   } catch (err) {
     console.error("❌ Error fetching issues:", err)
@@ -71,6 +78,11 @@ router.get("/", async (req, res) => {
 
 router.get("/mine", requireAccount, async (req, res) => {
   res.set("Cache-Control", "private, no-store")
+  const options = pageOptions(req.query)
+  if (options === false) return res.status(400).json({ message: "Invalid pagination" })
+  if (options) {
+    return res.json(await readPage(Issue, { userId: req.userId }, options, { mine: true }))
+  }
   const issues = await Issue.find({ userId: req.userId })
     .select("+statusUnread").sort({ updatedAt: -1, createdAt: -1 })
   res.json(issues)
@@ -88,6 +100,7 @@ router.patch("/:id/status", requireAdmin, async (req, res) => {
   )
   const issue = changed || await Issue.findById(req.params.id)
   if (!issue) return res.status(404).json({ message: "Issue no longer exists." })
+  if (changed) await req.app.locals.listCache?.invalidate("issues")
   res.json(issue)
 })
 
@@ -117,6 +130,7 @@ router.get("/count/:userId", async (req, res) => {
 router.delete("/:id", requireAdmin, async (req, res) => {
   const removed = await Issue.findByIdAndDelete(req.params.id)
   if (!removed) return res.status(404).json({ message: "Issue no longer exists." })
+  await req.app.locals.listCache?.invalidate("issues")
   res.sendStatus(204)
 })
 

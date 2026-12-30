@@ -25,7 +25,7 @@ export default function IssueCard({ _id, title, description, category, location,
 
   return (
     <article className="issue-card" data-unread={Boolean(refresh && statusUnread)}>
-      {imageUrl && <img src={imageUrl} alt={title} loading="lazy" />}
+      {imageUrl && <img src={imageUrl} alt={title} loading="lazy" decoding="async" />}
       <div className="issue-details">
         <div className="account-row">
           <strong>{category}</strong>

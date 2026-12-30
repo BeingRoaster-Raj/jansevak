@@ -7,7 +7,7 @@ import { profiles } from "../profiles"
 export default function Footer() {
   return (
     <footer className="jsv-footer">
-      <img className="jsv-city" src={skyline} alt="" />
+      <img className="jsv-city" src={skyline} alt="" loading="lazy" decoding="async" />
       <div className="jsv-ocean">
         <div className="jsv-wrap">
           <div className="jsv-cols">

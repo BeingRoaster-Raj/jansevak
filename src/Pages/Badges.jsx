@@ -1,5 +1,3 @@
-import { api } from "../api"
-import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import BadgePath from "../components/BadgePath"
 import BadgeCard from "../components/BadgeCard"
@@ -15,37 +13,8 @@ const badges = [
   { goal: 1000, title: "Civic champion", icon: "cup" },
 ]
 
-
-async function reportCount(userId, signal) {
-  const response = await fetch(api + "/issues/count/" + encodeURIComponent(userId), { signal })
-  // Older deployments only expose the report list.
-  if (response.status === 404) {
-    const list = await fetch(api + "/issues", { signal })
-    if (!list.ok) throw new Error()
-    const issues = await list.json()
-    if (!Array.isArray(issues) || issues.some(issue => !issue?.userId)) throw new Error()
-    return issues.filter(issue => issue.userId === userId).length
-  }
-  if (!response.ok) throw new Error()
-  const { contributions } = await response.json()
-  if (!Number.isSafeInteger(contributions) || contributions < 0) throw new Error()
-  return contributions
-}
-
-export default function Badges({ userId, onLogin }) {
-  const [count, setCount] = useState(null)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    if (!userId) return
-    const controller = new AbortController()
-    reportCount(userId, controller.signal)
-      .then(value => { if (!controller.signal.aborted) setCount(value) })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
-    return () => controller.abort()
-  }, [userId, attempt])
-
+export default function Badges({ userId, onLogin, mine }) {
+  const count = !userId || mine.loading || mine.error ? null : mine.pagination.total
   const next = count === null ? null : badges.find(badge => count < badge.goal)
   return (
     <div className="jsv-home bd-page">
@@ -68,13 +37,10 @@ export default function Badges({ userId, onLogin }) {
               </div>
               <button className="jsv-login" onClick={onLogin}>Log in to view progress</button>
             </>
-          ) : failed ? (
+          ) : mine.error ? (
             <>
               <p role="alert">We couldn't load your progress.</p>
-              <button className="jsv-login" onClick={() => {
-                setFailed(false)
-                setAttempt(value => value + 1)
-              }}>Try again</button>
+              <button className="jsv-login" onClick={mine.refresh}>Try again</button>
             </>
           ) : count === null ? (
             <p role="status">Counting your reports...</p>

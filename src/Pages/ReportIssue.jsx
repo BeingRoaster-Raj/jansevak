@@ -1,39 +1,18 @@
+import Pagination from "../components/Pagination"
+import { usePagedList } from "../usePagedList"
 import { api, accountHeaders } from "../api"
 import JanIcon from "../components/JanIcon"
 import { Link, useLocation } from "react-router-dom"
 import { categories } from "../categories"
-import { useState, useEffect } from "react"
 import ReportForm from "../components/ReportForm"
 import IssueCard from "../components/IssueCard"
 
 function ReportIssue({ userId, onLogin, onCreated, personal }) {
   const category = useLocation().state?.category
-  const [issues, setIssues] = useState([])
-  const [visibleCount, setVisibleCount] = useState(3)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
-  useEffect(() => {
-    if (!userId) return
-    const controller = new AbortController()
-    fetch(api + "/issues", { signal: controller.signal })
-      .then(res => {
-        if (!res.ok) throw new Error("Failed to fetch issues")
-        return res.json()
-      })
-      .then(data => {
-        if (!Array.isArray(data)) throw new Error("Invalid issue list")
-        if (!controller.signal.aborted) {
-          setIssues(current => [...current, ...data.filter(issue =>
-            !current.some(saved => saved._id === issue._id)
-          )])
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setLoadError(true)
-      })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [userId])
+  const { items: issues, loading, error: loadError, refresh, setPage, pagination } =
+    usePagedList("/issues", { enabled: Boolean(userId) })
+
+  const personalById = new Map(personal.map(issue => [issue._id, issue]))
 
   async function submitReport(data) {
     data.set("userId", userId)
@@ -43,9 +22,9 @@ function ReportIssue({ userId, onLogin, onCreated, personal }) {
       body: data,
     })
     if (!response.ok) throw new Error("Report failed")
-    const issue = await response.json()
     onCreated()
-    setIssues(current => [issue, ...current.filter(item => item._id !== issue._id)])
+    setPage(1)
+    refresh()
   }
 
   if (!userId) {
@@ -74,28 +53,24 @@ function ReportIssue({ userId, onLogin, onCreated, personal }) {
     <div className="jsv-home jsv-reports">
       <div className="jsv-wrap">
         <ReportForm category={category} onSubmit={submitReport} />
-        <section>
+        <section data-paged-list>
           <div className="account-row mb-4">
             <h2>Recent issues</h2>
             <Link to="/my-issues" className="jsv-login">Track my issues</Link>
           </div>
-          {loadError && <p role="status">Recent issues could not be loaded.</p>}
+          {loadError && <p role="status">Recent issues could not be loaded. <button onClick={refresh}>Retry</button></p>}
           {loading && <p role="status">Loading reports...</p>}
           {!loading && !loadError && !issues.length && <p>No issues reported yet.</p>}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {issues.slice(0, visibleCount).map(issue => (
-              <IssueCard key={issue._id} {...issue} {...personal.find(item => item._id === issue._id)}
+            {issues.map(issue => (
+              <IssueCard key={issue._id} {...issue} {...personalById.get(issue._id)}
                 imageUrl={issue.imageUrl?.startsWith("/uploads/")
                   ? new URL(issue.imageUrl, new URL(api, window.location.origin)).href
                   : issue.imageUrl}
               />
             ))}
           </div>
-          {visibleCount < issues.length && (
-            <button className="jsv-login mt-5" onClick={() => setVisibleCount(count => count + 3)}>
-              Load more issues
-            </button>
-          )}
+          <Pagination {...pagination} label="Recent issues" />
         </section>
       </div>
     </div>

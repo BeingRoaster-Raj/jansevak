@@ -1,5 +1,7 @@
+import AdminList from "./AdminList"
 import JanIcon from "./JanIcon"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useDebouncedSearch } from "../useDebouncedSearch"
 import { request } from "../api"
 
 export default function SuperAdmin({ email, onExpired }) {
@@ -7,7 +9,7 @@ export default function SuperAdmin({ email, onExpired }) {
   const [admins, setAdmins] = useState([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
-  const [search, setSearch] = useState("")
+  const { search, setSearch, query } = useDebouncedSearch()
 
   useEffect(() => {
     if (!token) return
@@ -73,9 +75,11 @@ export default function SuperAdmin({ email, onExpired }) {
     })
   }
 
-  const visible = admins.filter(item => item.username.includes(search.trim().toLowerCase()))
+  const visible = useMemo(() => query
+    ? admins.filter(item => item.username.toLowerCase().includes(query))
+    : admins, [admins, query])
   return (
-    <section>
+    <section data-paged-list>
       {!token ? (
         <div className="admin-unlock">
           <h2><JanIcon name="login" />Super Admin login</h2>
@@ -106,13 +110,15 @@ export default function SuperAdmin({ email, onExpired }) {
           <input type="search" aria-label="Search admins" placeholder="Search admins"
             value={search} onChange={e => setSearch(e.target.value)} />
           {!visible.length && <p>No matching admins.</p>}
-          {visible.map(item => (
+          <AdminList key={query} rows={visible} label="Google admins" busy={busy}>
+            {item => (
             <article className="account-row" key={item._id}>
               <div><h3>{item.username}</h3></div>
               {item.username === email ? <span>Current account</span> :
                 <button disabled={busy} onClick={() => revoke(item.username)}>Remove access</button>}
             </article>
-          ))}
+            )}
+          </AdminList>
         </>
       )}
       <p role="status">{message}</p>
