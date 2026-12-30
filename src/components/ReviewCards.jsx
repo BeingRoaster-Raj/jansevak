@@ -13,7 +13,7 @@ export default function ReviewCard({ item, canManage, onChange }) {
     setBusy(true)
     setError("")
     try {
-      await onChange(method, _id, editing ? { review: draft.trim() } : {})
+      await onChange(method, _id, method === "PUT" ? { review: draft.trim() } : undefined)
       setEditing(false)
     } catch {
       setError("Could not save this change. Please try again.")
@@ -34,7 +34,7 @@ export default function ReviewCard({ item, canManage, onChange }) {
         </span>
       </div>
       {editing
-        ? <textarea aria-label="Edit review" rows={4} disabled={busy} value={draft} onChange={e => setDraft(e.target.value)} />
+        ? <textarea aria-label="Edit review" maxLength={2000} rows={4} disabled={busy} value={draft} onChange={e => setDraft(e.target.value)} />
         : <p>{review}</p>}
       {canManage && (
         <fieldset disabled={busy} className="rv-actions">

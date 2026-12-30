@@ -1,7 +1,6 @@
 import Pagination from "../components/Pagination"
 import JanIcon from "../components/JanIcon"
 import { Link } from "react-router-dom"
-import { api } from "../api"
 import IssueCard from "../components/IssueCard"
 
 export default function MyIssues({ issues, loading, error, refresh, unread, pagination }) {
@@ -23,10 +22,7 @@ export default function MyIssues({ issues, loading, error, refresh, unread, pagi
         {!loading && !error && !issues.length && <p>Your submitted issues will appear here.</p>}
         <div className="grid gap-5 md:grid-cols-2">
           {issues.map(issue => (
-            <IssueCard key={issue._id} {...issue} refresh={refresh}
-              imageUrl={issue.imageUrl?.startsWith("/uploads/")
-                ? new URL(issue.imageUrl, new URL(api, window.location.origin)).href
-                : issue.imageUrl} />
+            <IssueCard key={issue._id} {...issue} refresh={refresh} />
           ))}
         </div>
         <Pagination {...pagination} label="My issues" />

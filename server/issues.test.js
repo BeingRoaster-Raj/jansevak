@@ -1,3 +1,4 @@
+import { AuthState } from "./authState.js"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { once } from "node:events"
@@ -21,10 +22,12 @@ test("report status and owner notifications", async t => {
     body: JSON.stringify(body),
   })
 
+  t.mock.method(AuthState, "exists", async () => false)
+  t.mock.method(AuthState, "updateOne", async () => ({ matchedCount: 1 }))
   t.mock.method(getAuth(), "verifyIdToken", async uid => ({
-    uid, email: uid + "@gmail.com", email_verified: true, firebase: { sign_in_provider: "google.com" },
+    uid, email: uid + "@gmail.com", email_verified: true, auth_time: Math.floor(Date.now() / 1000), firebase: { sign_in_provider: "google.com" },
   }))
-  t.mock.method(GoogleAdmin, "exists", async query => query._id === "manager@gmail.com")
+  t.mock.method(GoogleAdmin, "findById", email => ({ select: async () => email === "manager@gmail.com" ? { createdAt: new Date(1) } : null }))
   let saved
   t.mock.method(Issue.prototype, "save", async function () { saved = this.toObject(); return this })
   t.mock.method(Issue, "findOneAndUpdate", async (query, update) => {
@@ -32,18 +35,21 @@ test("report status and owner notifications", async t => {
     return Object.assign(saved, update.$set)
   })
   t.mock.method(Issue, "findById", async () => saved)
-  t.mock.method(Issue, "find", query => ({ select: () => ({
+  t.mock.method(Issue, "find", query => ({ select: () => ({ limit: () => ({
     sort: () => query.userId === saved.userId ? [saved] : [],
-  }) }))
+  }) }) }))
   t.mock.method(Issue, "updateOne", async (query, update) => {
     const match = query.userId === saved.userId && +query.statusChangedAt === +saved.statusChangedAt
     if (match) Object.assign(saved, update.$set)
     return { matchedCount: Number(match) }
   })
 
-  const created = await send("", "author", {
+  const rejected = await send("", "author", {
     title: "Sample", description: "Mock", location: "Test", status: "Completed", userId: "other",
   })
+  assert.equal(rejected.status, 400)
+  assert.equal(saved, undefined)
+  const created = await send("", "author", { title: "Sample", description: "Mock", location: "Test" })
   assert.equal(created.status, 200)
   assert.equal(saved.status, "Initiated")
   assert.equal(saved.userId, "author")

@@ -1,57 +1,31 @@
+import ReportPhoto from "../components/ReportPhoto"
 import AdminList from "../components/AdminList"
 import JanIcon from "../components/JanIcon"
 import { statuses } from "../issueStatus"
 import SuperAdmin from "../components/SuperAdmin"
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
+import { useAdminPage } from "../useAdminPage"
 import { useDebouncedSearch } from "../useDebouncedSearch"
 import { request } from "../api"
 
 const names = { issues: "Issues", reviews: "Reviews", admin: "Super Admin" }
 
-export default function AdminDashboard({ session, onExpired }) {
+export default function AdminDashboard({ session, onExpired, superSession }) {
   const [tab, setTab] = useState("issues")
-  const [records, setRecords] = useState({})
-  const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const { search, setSearch, query } = useDebouncedSearch()
   const tabs = Object.keys(names)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const paths = ["issues", "reviews"]
-    async function load() {
-      try {
-        const current = await request("/admin/session", "GET", undefined, controller.signal)
-        if (controller.signal.aborted) return
-        if (current?.role !== session.role || current.userId !== session.userId) return onExpired()
-      } catch (error) {
-        if (controller.signal.aborted) return
-        if ([401, 403].includes(error.status)) return onExpired()
-        setRecords({ issues: null, reviews: null, admin: null })
-        return
-      }
-      for (const path of paths) {
-        request("/" + path, "GET", undefined, controller.signal)
-          .then(data => {
-            if (!Array.isArray(data)) throw new Error()
-            if (!controller.signal.aborted) setRecords(old => ({ ...old, [path]: data }))
-          })
-          .catch(error => {
-            if (controller.signal.aborted) return
-            if ([401, 403].includes(error.status)) return onExpired()
-            setRecords(old => ({ ...old, [path]: null }))
-          })
-      }
-    }
-    load()
-    return () => controller.abort()
-  }, [refresh, onExpired, session.role, session.userId])
+  const issues = useAdminPage("/admin/issues", tab === "issues" ? query : "", onExpired)
+  const reviews = useAdminPage("/admin/reviews", tab === "reviews" ? query : "", onExpired)
+  const active = tab === "issues" ? issues : reviews
+  const { rows, pagination } = active
 
   function reload() {
     setMessage("")
-    setRecords({})
-    setRefresh(value => value + 1)
+    issues.refresh()
+    reviews.refresh()
   }
 
   async function perform(action, success) {
@@ -72,10 +46,7 @@ export default function AdminDashboard({ session, onExpired }) {
     perform(async () => {
       const saved = await request("/issues/" + item._id + "/status", "PATCH", { status })
       if (saved?.status !== status) throw new Error()
-      setRecords(old => ({
-        ...old,
-        issues: old.issues.map(row => row._id === item._id ? saved : row),
-      }))
+      issues.refresh()
     }, "Status saved. The reporter can see the update in My Issues.")
   }
 
@@ -84,17 +55,9 @@ export default function AdminDashboard({ session, onExpired }) {
     if (!window.confirm("Permanently delete this " + tab.slice(0,-1) + " (" + title + ")?")) return
     perform(async () => {
       await request("/" + tab + "/" + encodeURIComponent(item._id), "DELETE")
-      setRecords(old => ({ ...old, [tab]: old[tab].filter(row => row._id !== item._id) }))
+      active.refresh()
     }, "Deleted successfully.")
   }
-
-  const rows = useMemo(() => {
-    if (!query) return records[tab]
-    return records[tab]?.filter(item =>
-      [item.username, item.title, item.name, item.description, item.location, item.category, item.status, item.review]
-        .join(" ").toLowerCase().includes(query)
-    )
-  }, [records, tab, query])
 
   return (
     <div className="jsv-home admin-page">
@@ -113,22 +76,22 @@ export default function AdminDashboard({ session, onExpired }) {
               setSearch("")
               setMessage("")
             }}>
-              {names[path]} {path !== "admin" && <strong>{records[path]?.length ?? "-"}</strong>}
+              {names[path]} {path !== "admin" && <strong>{(path === "issues" ? issues : reviews).total ?? "-"}</strong>}
             </button>
           ))}
         </div>
-        {tab === "admin" ? <SuperAdmin key={refresh} email={session.username} onExpired={onExpired} /> : (
+        {tab === "admin" ? <SuperAdmin superSession={superSession} email={session.username} onExpired={onExpired} /> : (
         <section data-paged-list>
           <div className="account-row">
             <h2>{names[tab]}</h2>
-            <input type="search" aria-label="Search records" placeholder="Search records"
+            <input type="search" maxLength={80} aria-label="Search records" placeholder="Search records"
               value={search} onChange={e => setSearch(e.target.value)} />
           </div>
           <p role="status">{message}</p>
-          {records[tab] === undefined && <p>Loading records...</p>}
-          {records[tab] === null && <p role="alert">Unable to load records. Select Refresh to try again.</p>}
+          {rows === undefined && <p>Loading records...</p>}
+          {rows === null && <p role="alert">Unable to load records. Select Refresh to try again.</p>}
           {rows?.length === 0 && <p>{query ? "No matching records." : "No records yet."}</p>}
-          {rows && <AdminList key={tab + query} rows={rows} label={names[tab]} busy={busy}>
+          {rows && <AdminList key={tab + query} rows={rows} pagination={pagination} label={names[tab]} busy={busy}>
             {item => (
             <article className="account-row" key={item._id}>
               <div>
@@ -136,6 +99,9 @@ export default function AdminDashboard({ session, onExpired }) {
                 {tab === "issues" && <p>{item.category} &middot; {item.location}</p>}
                 {tab === "reviews" && <p>{item.rating} / 5 stars</p>}
                 <p>{item.description || item.review}</p>
+                {tab === "issues" && item.imageUrl && (
+                  <div className="max-w-xs"><ReportPhoto key={item.imageUrl} path={item.imageUrl} alt={item.title} /></div>
+                )}
               </div>
               {tab === "issues" && (
                 <label className="issue-select">Status

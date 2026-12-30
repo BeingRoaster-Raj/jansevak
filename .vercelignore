@@ -1,0 +1,16 @@
+server/
+uploads/
+.env
+.env.*
+**/.env
+**/.env.*
+*.bak
+*.pem
+*.key
+*.p12
+*.pfx
+.secrets/
+*firebase-adminsdk*.json
+*serviceAccount*.json
+*service-account*.json
+credentials*.json

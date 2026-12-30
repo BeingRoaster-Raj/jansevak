@@ -1,13 +1,15 @@
 import JanIcon from "./JanIcon"
 import { useEffect, useRef, useState } from "react"
 import { auth, googleProvider, facebookProvider } from "../Firebase"
-import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup } from "firebase/auth"
+import { createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, getMultiFactorResolver, TotpMultiFactorGenerator } from "firebase/auth"
+import { allowAttempt, clearAttempts, authNotice, recoveryNotice } from "../loginAttempts"
 import "./account.css"
 
 const labels = { login: "Log in", signup: "Create account", reset: "Send reset email" }
 const messages = {
   "auth/invalid-credential": "Check your email and password.",
-  "auth/email-already-in-use": "This email already has an account. Try logging in.",
+  "auth/invalid-verification-code": "Check your current authenticator code.",
+  "auth/code-expired": "This code expired. Enter a fresh code.",
   "auth/weak-password": "Choose a stronger password.",
   "auth/unauthorized-domain": "This address is not enabled in Firebase. Try localhost or contact the site owner.",
   "auth/operation-not-allowed": "This sign-in method is not enabled. Try another method.",
@@ -21,6 +23,7 @@ export default function LoginModal({ onClose, onGoogleStart }) {
   const [mode, setMode] = useState("login")
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState("")
+  const [factor, setFactor] = useState(null)
   const reset = mode === "reset"
   useEffect(() => {
     const modal = dialog.current
@@ -29,20 +32,34 @@ export default function LoginModal({ onClose, onGoogleStart }) {
   }, [])
 
   function switchTo(value) {
+    setFactor(null)
     setMode(value)
     setNotice("")
   }
 
   async function run(action) {
     if (busy) return
+    const kind = factor ? "factor" : mode
+    if (!allowAttempt(kind)) return setNotice("Too many attempts. Wait 15 minutes before trying again.")
     setBusy(true)
     setNotice("")
     try {
       await action()
-      if (reset) setNotice("If an account exists, check your inbox for a reset link.")
-      else onClose()
+      if (reset) setNotice(recoveryNotice)
+      else {
+        clearAttempts(kind)
+        clearAttempts(mode)
+        onClose()
+      }
     } catch (error) {
-      setNotice(messages[error.code] || (error.status ? error.message : "Could not connect. Check your connection and try again."))
+      if (error.code === "auth/multi-factor-auth-required") {
+        const resolver = getMultiFactorResolver(auth, error)
+        const hint = resolver.hints.find(item => item.factorId === TotpMultiFactorGenerator.FACTOR_ID)
+        if (hint) setFactor({ resolver, uid: hint.uid })
+        else setNotice("This account requires an unsupported verification method.")
+        return
+      }
+      setNotice(authNotice(kind, error.code) || messages[error.code] || "Could not complete this request. Please try again.")
     } finally {
       setBusy(false)
     }
@@ -51,6 +68,11 @@ export default function LoginModal({ onClose, onGoogleStart }) {
   function submit(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
+    if (factor) {
+      const code = form.get("code")
+      event.currentTarget.reset()
+      return run(() => factor.resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(factor.uid, code)))
+    }
     const login = form.get("login").trim()
     const password = form.get("password")
     run(async () => {
@@ -64,16 +86,26 @@ export default function LoginModal({ onClose, onGoogleStart }) {
     <dialog className="account" ref={dialog} aria-labelledby="login-heading"
       onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
       <div className="account-row">
-        <h2 id="login-heading"><JanIcon name="login" />{labels[mode]}</h2>
+        <h2 id="login-heading"><JanIcon name="login" />{factor ? "Verify sign-in" : labels[mode]}</h2>
         <button aria-label="Close" disabled={busy} onClick={onClose}>&times;</button>
       </div>
       <fieldset disabled={busy}>
+        {factor ? <>
+          <form onSubmit={submit}>
+            <label>Authenticator code
+              <input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
+            </label>
+            <button className="account-primary">Verify</button>
+          </form>
+          <button onClick={() => switchTo("login")}>Back to login</button>
+          {notice && <p role="status">{notice}</p>}
+        </> : <>
         <form key={mode} onSubmit={submit}>
           <label>Email
             <input name="login" type="email" autoComplete="username" required />
           </label>
           {!reset && <label>Password
-            <input name="password" type="password" minLength={mode === "signup" ? 6 : undefined}
+            <input name="password" type="password" minLength={mode === "signup" ? 12 : undefined}
               autoComplete={mode === "signup" ? "new-password" : "current-password"} required />
           </label>}
           <button className="account-primary">{busy ? "Please wait..." : labels[mode]}</button>
@@ -92,6 +124,7 @@ export default function LoginModal({ onClose, onGoogleStart }) {
             <button onClick={() => switchTo("signup")}>Create account</button>
           </> : <button onClick={() => switchTo("login")}>Back to login</button>}
         </div>
+        </>}
       </fieldset>
     </dialog>
   )

@@ -41,12 +41,13 @@ export default function ReportForm({ category, onSubmit }) {
     if (!navigator.geolocation) return setError("Enter the address manually. Location access is unavailable.")
     setLocating(true)
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      const { latitude, longitude } = coords
+      const latitude = coords.latitude.toFixed(4)
+      const longitude = coords.longitude.toFixed(4)
       const fallback = latitude + ", " + longitude
       try {
         const url = new URL("https://nominatim.openstreetmap.org/reverse")
         url.search = new URLSearchParams({ lat: latitude, lon: longitude, format: "json" })
-        const response = await fetch(url, { signal: AbortSignal.timeout(10000) })
+        const response = await fetch(url, { referrerPolicy: "origin", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(10000) })
         if (!response.ok) throw new Error()
         setLocation((await response.json()).display_name || fallback)
       } catch {
@@ -93,7 +94,7 @@ export default function ReportForm({ category, onSubmit }) {
   return (
     <form className="jsv-report" onSubmit={submit} onChange={() => setSuccess(false)}>
       <h1><JanIcon name="report" />Report an <span>issue</span></h1>
-      <p>Describe the problem and where to find it. Only the photo is optional.</p>
+      <p>Other signed-in residents can see the title, category and status. Keep personal details out of the title. Only you and admins can see the description, location and optional photo.</p>
       <fieldset disabled={saving} className="jsv-panels">
         <section>
           <h2><span>01</span> Issue details</h2>
@@ -110,21 +111,22 @@ export default function ReportForm({ category, onSubmit }) {
             </div>
           </fieldset>
           <label htmlFor="issue-title">Issue title</label>
-          <input id="issue-title" name="title" required placeholder="Broken street light near the park" />
+          <input id="issue-title" name="title" maxLength={160} required placeholder="Broken street light near the park" />
           <label htmlFor="issue-description">Description</label>
-          <textarea id="issue-description" name="description" required rows={4}
+          <textarea id="issue-description" name="description" maxLength={4000} required rows={4}
             placeholder="What happened? How long has it been a problem?" />
         </section>
         <section>
           <h2><span>02</span> Location &amp; photo</h2>
           <label htmlFor="issue-location">Street or landmark</label>
-          <textarea id="issue-location" name="location" rows={2} required
+          <textarea id="issue-location" name="location" maxLength={500} rows={2} required
             readOnly={locating} value={location} onChange={e => setLocation(e.target.value)}
             placeholder="Street, neighbourhood and city" />
           <button className="jsv-locate" type="button" onClick={locate} disabled={locating}>
             <JanIcon name="pin" size={18} />{locating ? "Finding location..." : "Use my location"}
           </button>
           <p>Check the address before submitting. Other residents can see your report.</p>
+          <p>Use my location shares rounded coordinates with OpenStreetMap to find an address. You can enter it manually instead.</p>
           <label htmlFor="issue-photo">Photo (optional)</label>
           <div className="jsv-upload">
             {photo && <PhotoPreview file={photo} />}

@@ -25,15 +25,17 @@ async function prompt(message) {
 }
 
 async function reset() {
-  const target = { username: "BeingRoaster09", role: "superadmin" }
-  console.log("JanSevak | Reset password for " + target.username)
-  console.log("Input is hidden. Press Enter after each password. Ctrl+C cancels.")
+  console.log("JanSevak | Super admin password reset. Input is hidden. Ctrl+C cancels.")
+  const username = (await prompt("Existing super admin username: ")).trim()
+  if (!username || username.length > 128 || username.includes("\u0000")) throw new Error()
+  if (!process.env.MONGO_DB) throw new Error()
+  const target = { username, role: "superadmin" }
   console.log("Matching entries will change the password and revoke the current admin session.")
   let password
   while (true) {
     password = await prompt("New password (at least 12 characters): ")
-    if (password.trim().length < 12) {
-      console.log("Please use at least 12 characters.")
+    if (password.trim().length < 12 || password.length > 1024 || password.includes("\u0000")) {
+      console.log("Use 12 to 1024 characters without null bytes.")
       continue
     }
     if (password === await prompt("Confirm new password: ")) break
@@ -41,9 +43,11 @@ async function reset() {
   }
   const passwordHash = await hashPassword(password)
   await mongoose.connect(process.env.MONGO_URI, {
+    ...(process.env.MONGO_DB ? { dbName: process.env.MONGO_DB } : {}),
+    tls: true,
     autoCreate: false, autoIndex: false, serverSelectionTimeoutMS: 10000,
   })
-  const result = await Admin.updateOne(target, {
+  const result = await Admin.collection.updateOne(target, {
     $set: { passwordHash },
     $unset: { password: 1, tokenHash: 1, expires: 1 },
   }, { upsert: false, writeConcern: { w: "majority" } })
