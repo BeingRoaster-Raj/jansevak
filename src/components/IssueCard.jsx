@@ -1,10 +1,11 @@
+import ReportPhoto from "./ReportPhoto"
 import { useState } from "react"
 import { format } from "timeago.js"
 import { request } from "../api"
 import { statuses } from "../issueStatus"
 import "./issues.css"
 
-export default function IssueCard({ _id, title, description, category, location, imageUrl,
+export default function IssueCard({ _id, title, description, category, location, imageUrl, photoTag,
   createdAt, status = statuses[0], statusChangedAt, statusUnread, refresh }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -25,15 +26,16 @@ export default function IssueCard({ _id, title, description, category, location,
 
   return (
     <article className="issue-card" data-unread={Boolean(refresh && statusUnread)}>
-      {imageUrl && <img src={imageUrl} alt={title} loading="lazy" decoding="async" />}
+      {imageUrl && <ReportPhoto key={imageUrl} path={imageUrl} alt={title} />}
       <div className="issue-details">
         <div className="account-row">
           <strong>{category}</strong>
           <span className="issue-stage" data-stage={stage}>{status}</span>
         </div>
         <h3>{title}</h3>
-        <p>{description}</p>
-        <p><strong>Location</strong> {location}</p>
+        {description && <p>{description}</p>}
+        {location && <p><strong>Location</strong> {location}</p>}
+        {imageUrl && photoTag && <p><strong>Photo location</strong> {photoTag.replace(",", ", ")}</p>}
         {refresh && <ol aria-label="Report progress">
           {statuses.map((label, index) => (
             <li key={label} data-reached={index <= stage} aria-current={stage === index ? "step" : undefined}>

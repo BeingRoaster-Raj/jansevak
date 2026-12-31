@@ -1,0 +1,110 @@
+.badge-showcase {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 24px;
+
+  padding: 40px clamp(24px, 5vw, 72px);
+  border: 1px solid #ccece4;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 76% 35%, #fffbdc 0%, transparent 29%),
+    linear-gradient(120deg, #f1fcf9, #ccf3e9);
+}
+.badge-intro > span {
+  color: #086c60;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.badge-intro h2 { margin: 8px 0 12px; font-size: clamp(26px, 3vw, 38px); line-height: 1.16 }
+.badge-intro a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 13px 19px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.badge-picker { text-align: center; width: min(100%, 440px); margin: auto }
+.badge-stage {
+  display: grid;
+  grid-template-columns: 1fr 42% 1fr;
+  align-items: center;
+  justify-items: center;
+  margin-bottom: 14px;
+}
+.badge-stage button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  width: 100%;
+  min-height: 44px;
+}
+.badge-stage button:first-child { flex-direction: row-reverse }
+.badge-stage button:first-child svg { transform: rotate(180deg) }
+.badge-stage button svg {
+  color: #07675d;
+  background: #ffffffd9;
+  box-shadow: 0 3px 10px #0b5f561a;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.badge-stage button:hover svg { color: #fff; background: var(--accent) }
+.badge-stage button img { width: 58%; opacity: .65 }
+.badge-stage button:hover img { opacity: 1 }
+.badge-featured {
+  position: relative;
+  width: 88%;
+  aspect-ratio: 1;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #ffffff7a;
+  box-shadow: 0 0 0 8px #ffffff40;
+  display: grid;
+  place-items: center;
+}
+.badge-featured img { width: 88%; filter: drop-shadow(0 9px 6px #185b4424) }
+.badge-featured::before, .badge-featured::after {
+  content: "";
+  position: absolute;
+  background: #f3b339;
+  width: 14%;
+  aspect-ratio: 1;
+  clip-path: polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  top: 8%;
+  right: 1%;
+}
+.badge-featured::after { top: 70%; left: 0; width: 10%; background: #13ae91 }
+.badge-picker strong { display: block; font-size: 19px; font-weight: 800 }
+.badge-picker span { color: #07675d; font-weight: 700; font-size: 14px }
+.badge-dots { display: flex; justify-content: center; gap: 6px; margin-top: 14px }
+.badge-dots i { width: 6px; height: 6px; border-radius: 6px; background: #99c8bf }
+.badge-dots [data-active=true] { width: 20px; background: var(--accent) }
+@media (prefers-reduced-motion: no-preference) {
+  .badge-featured img { animation: medal-in .25s ease-out }
+  @keyframes medal-in { from { transform: translateY(5px) scale(.9) } }
+}
+@media (max-width: 740px) {
+  .badge-showcase {
+    grid-template-columns: 100%;
+    text-align: center;
+    padding: 28px 16px;
+
+    background: radial-gradient(ellipse at 50% 55%, #fffbdc, transparent 45%),
+      linear-gradient(#f1fcf9, #ccf3e9);
+  }
+  .badge-intro { display: contents }
+  .badge-intro > span { margin-bottom: -16px }
+  .badge-intro h2 { margin: 0 0 -12px }
+  .badge-intro p { font-size: 14px; max-width: 38ch; margin: auto }
+  .badge-intro a { order: 1; margin: 0 auto }
+  .badge-picker { max-width: 350px }
+  .badge-stage button img { width: min(55%, calc(100% - 36px)) }
+}

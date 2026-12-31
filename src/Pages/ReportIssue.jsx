@@ -10,20 +10,19 @@ import IssueCard from "../components/IssueCard"
 function ReportIssue({ userId, onLogin, onCreated, personal }) {
   const category = useLocation().state?.category
   const { items: issues, loading, error: loadError, refresh, setPage, pagination } =
-    usePagedList("/issues", { enabled: Boolean(userId) })
+    usePagedList("/issues", { authenticated: true, enabled: Boolean(userId) })
 
   const personalById = new Map(personal.map(issue => [issue._id, issue]))
 
   async function submitReport(data) {
-    data.set("userId", userId)
     const response = await fetch(api + "/issues", {
       method: "POST",
-      headers: await accountHeaders(),
+      redirect: "error", cache: "no-store", headers: await accountHeaders(),
       body: data,
     })
     if (!response.ok) {
       const error = new Error("Report failed")
-      if ([400, 413, 415, 429].includes(response.status)) {
+      if ([400, 409, 413, 415, 429, 507].includes(response.status)) {
         const result = await response.json().catch(() => null)
         if (typeof result?.message === "string") error.userMessage = result.message
       }
@@ -70,11 +69,7 @@ function ReportIssue({ userId, onLogin, onCreated, personal }) {
           {!loading && !loadError && !issues.length && <p>No issues reported yet.</p>}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {issues.map(issue => (
-              <IssueCard key={issue._id} {...issue} {...personalById.get(issue._id)}
-                imageUrl={issue.imageUrl?.startsWith("/uploads/")
-                  ? new URL(issue.imageUrl, new URL(api, window.location.origin)).href
-                  : issue.imageUrl}
-              />
+              <IssueCard key={issue._id} {...issue} {...personalById.get(issue._id)} />
             ))}
           </div>
           <Pagination {...pagination} label="Recent issues" />

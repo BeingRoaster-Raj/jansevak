@@ -21,6 +21,7 @@ import Badges from "./Pages/Badges"
 
 function App() {
   const navigate = useNavigate()
+  const superSession = useRef(null)
   const redirectOnLogin = useRef(false)
   const [accessError, setAccessError] = useState(false)
   const [session, setSession] = useState(null)
@@ -54,20 +55,15 @@ function App() {
       setAccessError(false)
       if (user) {
         setShowLogin(false)
-        const resident = { role: "user", userId: user.uid }
-        if (!user.providerData.some(provider => provider.providerId === "google.com")) {
-          setSession(resident)
-          return
-        }
         setSession(null)
         try {
           const data = await request("/admin/session")
           if (!active || version !== revision) return
-          if (data?.userId !== user.uid) throw new Error()
-          setSession(data.role === "admin" ? data : resident)
+          if (data?.userId !== user.uid || !["user", "admin"].includes(data.role)) throw new Error()
+          setSession(data)
         } catch {
           if (!active || version !== revision) return
-          setSession(resident)
+          setSession({})
           setAccessError(true)
         }
         return
@@ -78,10 +74,17 @@ function App() {
   }, [])
 
   const endAdmin = useCallback(() => {
-    setSession(auth.currentUser ? { role: "user", userId: auth.currentUser.uid } : {})
+    setSession({})
+    setAccessError(true)
   }, [])
 
   async function logout() {
+    await superSession.current?.()
+    try {
+      await request("/admin/signout", "POST", undefined, AbortSignal.timeout(4000))
+    } catch (error) {
+      if (error.status !== 401) alert("Could not confirm server sign-out. Signing out on this device.")
+    }
     try { await signOut(auth) } catch { alert("Could not sign out. Please try again.") }
   }
 
@@ -90,7 +93,7 @@ function App() {
 
   return (
     <div id="page-top" className="flex flex-col min-h-screen">
-      {accessError && <p role="status" className="text-center p-3">Could not check Google admin access. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>}
+      {accessError && <p role="status" className="text-center p-3">Could not verify your session. <button className="underline" onClick={() => window.location.reload()}>Retry</button> or <button className="underline" onClick={logout}>Sign out</button></p>}
       <Navbar key={location.pathname} unread={mine.unread} role={role} onLogin={openLogin} onLogout={logout} />
       {showLogin && (
         <LoginModal
@@ -98,7 +101,7 @@ function App() {
           onGoogleStart={() => { redirectOnLogin.current = true }}
         />
       )}
-      <main className={isHome ? "flex-grow" : "flex-grow jsv-inner-page"}>
+      <main className={isHome ? "jsv-home-main" : "flex-grow jsv-inner-page"}>
         {!isHome && (
           <div className="jsv-page-backdrop">
             <HeroBackdrop />
@@ -117,10 +120,11 @@ function App() {
             path="/admin-dashboard"
             element={
               role === "admin"
-                ? <AdminDashboard key={session.userId} session={session} onExpired={endAdmin} />
+                ? <AdminDashboard superSession={superSession} key={session.userId} session={session} onExpired={endAdmin} />
                 : <Navigate to="/" replace />
             }
           />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
       <Footer />

@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer"
 import { randomUUID } from "node:crypto"
-import { lstat, mkdir, open, readFile, rename, unlink } from "node:fs/promises"
+import { statfs, lstat, mkdir, open, readFile, rename, unlink } from "node:fs/promises"
 import path from "node:path"
 import { rateLimit } from "express-rate-limit"
 import multer from "multer"
@@ -77,12 +77,20 @@ async function discard(file) {
   try {
     await unlink(file)
   } catch (error) {
-    if (error.code !== "ENOENT") console.error("Could not clean up report photo", error.code)
+    if (error.code !== "ENOENT") console.error("Could not clean up report photo.")
   }
 }
 
+export class StorageFull extends Error {}
+
+export function checkCapacity({ bavail, bsize }, bytes) {
+  // Keep at least 256 MiB free on the private upload volume.
+  if (bavail * bsize < bytes + 256 * 1024 * 1024) throw new StorageFull()
+}
+
 async function writePhoto(directory, bytes) {
-  await mkdir(directory, { recursive: true })
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  checkCapacity(await statfs(directory), bytes.length)
   const name = randomUUID() + ".webp"
   const file = path.join(directory, name)
   const handle = await open(file, "wx", 0o600)
@@ -108,7 +116,17 @@ export async function savePhoto(directory, file) {
 export async function removePhoto(directory, url) {
   if (!url?.startsWith("/uploads/")) return
   const name = url.slice("/uploads/".length)
-  if (webpName.test(name)) await discard(path.join(directory, name))
+  if (webpName.test(name)) return discard(path.join(directory, name))
+  if (!legacyName.test(name)) return
+  // A legacy name can be shared. The route checks remaining references first.
+  const source = path.join(directory, name)
+  try {
+    const { mtimeMs } = await checkFile(source)
+    await discard(path.join(directory, ".webp-cache", "validated", name + "." + mtimeMs + ".webp"))
+    await discard(source)
+  } catch (error) {
+    if (error.code !== "ENOENT") console.warn("Legacy photo requires manual cleanup.")
+  }
 }
 
 async function checkFile(file) {

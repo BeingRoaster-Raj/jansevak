@@ -1,5 +1,8 @@
 export function pageOptions(query) {
   if (query.page === undefined && query.limit === undefined) return null
+  for (const value of [query.page, query.limit]) {
+    if (value !== undefined && (typeof value !== "string" || !/^[1-9][0-9]{0,8}$/.test(value))) return false
+  }
   const page = Number(query.page ?? 1)
   const limit = Number(query.limit ?? 6)
   if (!Number.isSafeInteger(page) || page < 1 ||
@@ -42,4 +45,34 @@ export async function readPage(model, filter, { page, limit }, { mine = false, r
     result.items = await model.aggregate([...base, ...itemsFor(last)])
   }
   return result
+}
+
+// The model, projection and search fields come from the route, never the browser.
+export function adminList(model, columns, grants = false) {
+  return async (req, res) => {
+    const { page = "1", limit = "10", q = "" } = req.query
+    const options = pageOptions({ page, limit })
+    if (!options || typeof q !== "string" || q.length > 80 || [...q].some(char => char.charCodeAt(0) < 32)) {
+      return res.status(400).json({ message: "Invalid list options." })
+    }
+    const text = q.trim()
+    const match = text ? {
+      $or: columns.map(field => ({ [field]: { $regex: text.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, "\\$&"), $options: "i" } })),
+    } : {}
+    const project = Object.fromEntries(columns.map(field => [field, 1]))
+    if (!grants) Object.assign(project, { createdAt: 1 })
+    if (columns.includes("title")) Object.assign(project, { imageUrl: 1, photoTag: 1 })
+    if (columns.includes("review")) project.rating = 1
+    const [{ items, counts }] = await model.aggregate([
+      { $match: match }, { $sort: grants ? { _id: 1 } : { createdAt: -1, _id: -1 } },
+      { $facet: {
+        items: [{ $skip: (options.page - 1) * options.limit }, { $limit: options.limit }, { $project: project }],
+        counts: [{ $count: "total" }],
+      } },
+    ], { maxTimeMS: 5000 })
+    res.json({
+      ...options, total: counts[0]?.total ?? 0,
+      items: grants ? items.map(({ _id }) => ({ _id, username: _id, role: "admin" })) : items,
+    })
+  }
 }

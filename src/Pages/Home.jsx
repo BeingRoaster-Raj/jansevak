@@ -4,6 +4,8 @@ import { categories } from "../categories"
 import Hero from "../components/home/Hero"
 import HeroBackdrop from "../components/home/HeroBackdrop"
 
+import BadgeShowcase from "../components/home/BadgeShowcase"
+
 export default function Home() {
   return (
     <div className="jsv-home">
@@ -65,6 +67,7 @@ export default function Home() {
 
       </section>
 
+      <BadgeShowcase />
     </div>
   )
 }

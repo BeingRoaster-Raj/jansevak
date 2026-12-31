@@ -1,3 +1,4 @@
+import { AuthState } from "./authState.js"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { once } from "node:events"
@@ -5,12 +6,11 @@ import { Buffer } from "node:buffer"
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
-import express from "express"
+import { createApp } from "./app.js"
 import sharp from "sharp"
 import { getAuth } from "firebase-admin/auth"
+import GoogleAdmin from "./models/GoogleAdmin.js"
 import Issue from "./models/Issue.js"
-import issues from "./routes/Issues.js"
-import { reportImages } from "./reportImages.js"
 
 const fixture = format => sharp({
   create: { width: 8, height: 6, channels: 3, background: "green" },
@@ -18,10 +18,10 @@ const fixture = format => sharp({
 
 async function setup(t) {
   const dir = await mkdtemp(join(tmpdir(), "jansevak-test-"))
-  const app = express()
-  app.locals.uploadDir = dir
-  app.use("/issues", issues)
-  app.use("/uploads", reportImages(dir))
+  const app = createApp(dir)
+  const linked = new Map(["123.png", "456.png", "456.svg", "456.html"].map(name => ["/uploads/" + name, "reader"]))
+  t.mock.method(Issue, "exists", async ({ imageUrl, userId }) =>
+    linked.has(imageUrl) && (userId === undefined || userId === linked.get(imageUrl)))
   const server = app.listen(0, "127.0.0.1")
   await once(server, "listening")
   t.after(async () => {
@@ -29,21 +29,51 @@ async function setup(t) {
     await rm(dir, { recursive: true, force: true })
   })
   const base = "http://127.0.0.1:" + server.address().port
-  t.mock.method(getAuth(), "verifyIdToken", async uid => ({ uid }))
+  t.mock.method(AuthState, "exists", async () => false)
+  t.mock.method(AuthState, "updateOne", async () => ({ matchedCount: 1 }))
+  t.mock.method(getAuth(), "verifyIdToken", async uid => ({
+    uid, email: uid + "@gmail.com", email_verified: true, auth_time: Math.floor(Date.now() / 1000), firebase: { sign_in_provider: "google.com" },
+  }))
+  const grants = new Set(["manager@gmail.com"])
+  t.mock.method(GoogleAdmin, "findById", email => ({
+    select: async () => grants.has(email) ? { createdAt: new Date(1) } : null,
+  }))
   t.mock.method(Issue.prototype, "save", async function () {
     if (this.userId === "db-failure") throw new Error("Mock database failure")
+    if (this.imageUrl) linked.set(this.imageUrl, this.userId)
     return this
   })
-  function submit(uid, files = []) {
+  function submit(uid, files = [], extra = {}) {
     const body = new FormData()
     for (const key of ["title", "description", "location"]) body.set(key, "sample")
+    for (const [name, value] of Object.entries(extra)) body.set(name, value)
     for (const [bytes, type, name] of files) body.append("photo", new Blob([bytes], { type }), name)
-    return fetch(base + "/issues", {
+    return fetch(base + "/api/issues", {
       method: "POST", body, headers: uid ? { Authorization: "Bearer " + uid } : {},
     })
   }
-  return { dir, submit, get: path => fetch(base + path) }
+  function get(path, uid = "reader", method = "GET") {
+    return fetch(base + path, { method, headers: uid ? { Authorization: "Bearer " + uid } : {} })
+  }
+  return { dir, submit, get, grants, linked }
 }
+
+test("geotags require a photo, stay outside EXIF and reject invalid coordinates", async t => {
+  const { submit, get, dir } = await setup(t)
+  const files = [[await fixture("png"), "image/png", "photo.png"]]
+  const photoTag = "-12.3456,179.9999"
+  assert.equal((await submit("tag", [], { photoTag })).status, 400)
+  for (const value of ["91.0000,0.0000", "0.0000,-180.0001", "NaN,0", "0.12345,0.1234"]) {
+    assert.equal((await submit("tag", files, { photoTag: value })).status, 400)
+  }
+  assert.deepEqual(await readdir(dir), [])
+  const response = await submit("tag", files, { photoTag, category: "Other" })
+  assert.equal(response.status, 200)
+  const issue = await response.json()
+  assert.equal(issue.photoTag, photoTag)
+  const image = await get(issue.imageUrl, "tag")
+  assert.equal((await sharp(Buffer.from(await image.arrayBuffer())).metadata()).exif, undefined)
+})
 
 test("valid photos are rewritten as private-metadata-free WebP with unique names", async t => {
   const { submit, get } = await setup(t)
@@ -54,7 +84,7 @@ test("valid photos are rewritten as private-metadata-free WebP with unique names
     const { imageUrl } = await response.json()
     assert.match(imageUrl, /^\/uploads\/[a-f0-9-]{36}\.webp$/)
     names.add(imageUrl)
-    const image = await get(imageUrl)
+    const image = await get(imageUrl, "valid")
     assert.equal(image.status, 200)
     assert.equal(image.headers.get("content-type"), "image/webp")
     assert.equal(image.headers.get("x-content-type-options"), "nosniff")
@@ -95,6 +125,8 @@ test("a failed database save leaves no photo on disk", async t => {
 test("only validated legacy images can be read, and only as WebP", async t => {
   const { dir, get } = await setup(t)
   await writeFile(join(dir, "123.png"), await fixture("png"))
+  await writeFile(join(dir, "124.png"), await fixture("png"))
+  assert.equal((await get("/uploads/124.png")).status, 404)
   const response = await get("/uploads/123.png")
   assert.equal(response.status, 200)
   assert.equal(response.headers.get("content-type"), "image/webp")
@@ -110,4 +142,39 @@ test("report limits apply per signed-in user and no photo is required", async t 
   for (let i = 0; i < 10; i++) assert.equal((await submit("limited")).status, 200)
   assert.equal((await submit("limited")).status, 429)
   assert.equal((await submit("other")).status, 200)
+})
+
+test("report photos require ownership or a current admin grant on GET and HEAD", async t => {
+  const { get, submit, grants, linked, dir } = await setup(t)
+  const png = await fixture("png")
+  await writeFile(join(dir, "123.png"), png)
+  const upload = async uid => (await (await submit(uid, [[png, "image/png", "photo.png"]])).json()).imageUrl
+  const alice = await upload("alice")
+  const bob = await upload("bob")
+  assert.notEqual(alice, bob)
+  for (const method of ["GET", "HEAD"]) {
+    for (const [url, owner, other] of [[alice, "alice", "bob"], [bob, "bob", "alice"], ["/uploads/123.png", "reader", "bob"]]) {
+      assert.equal((await get(url, null, method)).status, 401)
+      const denied = await get(url + "?userId=" + owner + "&role=admin", other, method)
+      assert.equal(denied.status, 404)
+      assert.equal(denied.headers.get("content-type")?.includes("image/"), false)
+      const allowed = await get(url, owner, method)
+      assert.equal(allowed.status, 200)
+      assert.match(allowed.headers.get("cache-control"), /no-store/)
+      assert.equal((await get(url, "manager", method)).status, 200)
+    }
+  }
+  grants.clear()
+  assert.equal((await get(alice, "manager")).status, 404)
+  linked.delete(alice)
+  assert.equal((await get(alice, "alice")).status, 404)
+})
+
+test("multipart reports reject role, ownership and status fields before storing a photo", async t => {
+  const { submit, dir } = await setup(t)
+  const photo = [await fixture("png"), "image/png", "photo.png"]
+  for (const key of ["role", "userId", "permissions", "status", "imageUrl"]) {
+    assert.equal((await submit("form-user", [photo], { [key]: "admin" })).status, 400)
+  }
+  assert.deepEqual(await readdir(dir), [])
 })

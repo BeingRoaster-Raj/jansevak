@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
+    "check:admins": "node prepare-db.mjs",
+    "prepare:indexes": "node prepare-db.mjs --create-indexes",
+    "check:permissions": "node check-permissions.mjs",
+    "test": "node --test",
     "dev": "nodemon server.js"
   },
   "keywords": [],
@@ -13,14 +17,14 @@
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^17.2.2",
-    "express": "^5.1.0",
+    "express": "5.3.0",
     "express-rate-limit": "^8.7.6",
     "firebase-admin": "^14.7.0",
     "ioredis": "^5.11.1",
-    "mongodb": "^6.20.0",
-    "mongoose": "^8.18.2",
+    "mongoose": "9.14.2",
     "multer": "^2.5.0",
-    "sharp": "^0.34.5"
+    "otpauth": "9.4.1",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"

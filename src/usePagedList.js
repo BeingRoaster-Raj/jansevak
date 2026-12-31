@@ -21,7 +21,7 @@ function asPage(data, page, rating) {
   }
 }
 
-export function usePagedList(path, { rating = 0, owner, enabled = true } = {}) {
+export function usePagedList(path, { rating = 0, owner, authenticated = Boolean(owner), enabled = true } = {}) {
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState(null)
@@ -41,7 +41,7 @@ export function usePagedList(path, { rating = 0, owner, enabled = true } = {}) {
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])
         let data
-        if (owner) {
+        if (authenticated) {
           data = await request(url, "GET", undefined, signal)
         } else {
           const response = await fetch(api + url, { signal })
@@ -54,7 +54,7 @@ export function usePagedList(path, { rating = 0, owner, enabled = true } = {}) {
         setResult({ ...next, key, owner })
       } catch {
         if (!controller.signal.aborted) setResult(old => ({
-          ...(old?.key === key ? old : {}), key, owner, error: true,
+          ...(!authenticated && old?.key === key ? old : {}), key, owner, error: true,
         }))
       } finally {
         fetching = false
@@ -68,7 +68,7 @@ export function usePagedList(path, { rating = 0, owner, enabled = true } = {}) {
       clearTimeout(timer)
       document.removeEventListener("visibilitychange", load)
     }
-  }, [key, enabled, url, owner, page, rating])
+  }, [key, enabled, url, owner, page, rating, authenticated])
 
   const current = enabled && result?.key === key ? result : null
   const previous = enabled && result?.owner === owner ? result : null

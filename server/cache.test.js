@@ -5,7 +5,8 @@ import { once } from "node:events"
 import process from "node:process"
 import express from "express"
 import { configureCache, createListCache, publicList } from "./cache.js"
-import Issue from "./models/Issue.js"
+import Review from "./models/Review.js"
+import reviews from "./routes/reviews.js"
 import issues from "./routes/Issues.js"
 
 function fakeClient() {
@@ -78,25 +79,26 @@ test("Redis integration: repeated public GETs hit Redis, private GETs require au
     t.after(() => client.disconnect())
     await once(client, "ready")
     app.use("/issues", issues)
+    app.use("/reviews", reviews)
     const server = app.listen(0, "127.0.0.1")
     t.after(() => server.close())
     await once(server, "listening")
     const base = "http://127.0.0.1:" + server.address().port + "/issues"
     let queries = 0
-    t.mock.method(Issue, "aggregate", async () => [{
-      items: [{ title: "Issue " + ++queries }], groups: [{ count: 1 }],
+    t.mock.method(Review, "aggregate", async () => [{
+      items: [{ name: "Review " + ++queries }], groups: [{ _id: 5, count: 1 }],
     }])
-    const get = async () => (await (await fetch(base + "?page=1")).json()).items[0].title
-    assert.equal(await get(), "Issue 1")
-    assert.equal(await get(), "Issue 1")
-    const version = await client.get(prefix + ":issues:version")
-    const key = prefix + ":issues:" + version + ":1:6:0"
+    const get = async () => (await (await fetch(base.replace("/issues", "/reviews") + "?page=1")).json()).items[0].name
+    assert.equal(await get(), "Review 1")
+    assert.equal(await get(), "Review 1")
+    const version = await client.get(prefix + ":reviews:version")
+    const key = prefix + ":reviews:" + version + ":restricted:1:6:0"
     const ttl = await client.ttl(key)
     assert.ok(ttl > 0 && ttl <= 60)
     assert.equal((await fetch(base + "/mine?page=1")).status, 401)
-    await app.locals.listCache.invalidate("issues")
-    assert.equal(await get(), "Issue 2")
-    await client.del(prefix + ":issues:version")
+    await app.locals.listCache.invalidate("reviews")
+    assert.equal(await get(), "Review 2")
+    await client.del(prefix + ":reviews:version")
     client.disconnect()
-    assert.equal(await get(), "Issue 3")
+    assert.equal(await get(), "Review 3")
   })

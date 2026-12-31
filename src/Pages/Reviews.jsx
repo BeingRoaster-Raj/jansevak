@@ -38,14 +38,14 @@ function Composer({ onPost }) {
     <form className="rv-panel rv-compose" onSubmit={submit} onChange={() => setMessage("")}>
       <h2>Write a review</h2>
       <fieldset disabled={saving}>
-        <label>Display name<input name="name" required placeholder="Your public name" /></label>
+        <label>Display name<input name="name" maxLength={100} required placeholder="Your public name" /></label>
         <label>Rating
           <select name="rating">
             {ratings.map(n => <option key={n} value={n}>{n} {n === 1 ? "star" : "stars"}</option>)}
           </select>
         </label>
         <label>Your review
-          <textarea name="review" required rows={4} placeholder="What worked well? What could improve?" />
+          <textarea name="review" maxLength={2000} required rows={4} placeholder="What worked well? What could improve?" />
         </label>
         <button className="jsv-login">{saving ? "Posting..." : "Post review"}</button>
       </fieldset>
@@ -57,7 +57,7 @@ function Composer({ onPost }) {
 export default function Reviews({ session, onLogin }) {
   const [filter, updateFilter] = useState(0)
   const { items: visible, counts, loading, error, setPage, refresh, pagination } =
-    usePagedList("/reviews", { rating: filter })
+    usePagedList("/reviews", { rating: filter, authenticated: Boolean(session.userId) })
   const status = loading ? "loading" : error ? "error" : "ready"
 
   function setFilter(value) {
@@ -68,8 +68,8 @@ export default function Reviews({ session, onLogin }) {
   async function change(method, id, fields) {
     const response = await fetch(id ? endpoint + "/" + encodeURIComponent(id) : endpoint, {
       method,
-      headers: { ...await accountHeaders(), "Content-Type": "application/json" },
-      body: JSON.stringify({ ...fields, userId: session.userId, role: session.role }),
+      redirect: "error", cache: "no-store", headers: { ...await accountHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify(fields),
     })
     if (!response.ok) throw new Error()
     if (method === "POST") setFilter(0)
@@ -141,7 +141,7 @@ export default function Reviews({ session, onLogin }) {
             </div>
             {visible.map(item => (
               <ReviewCard key={item._id} item={item} onChange={change}
-                canManage={Boolean(session.userId) && (session.userId === item.userId || ["admin", "superadmin"].includes(session.role))} />
+                canManage={item.canManage === true} />
             ))}
             <Pagination {...pagination} label="Reviews" />
           </section>

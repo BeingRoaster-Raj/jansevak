@@ -1,6 +1,6 @@
 import { auth } from "./Firebase"
 
-export const api = (import.meta.env.VITE_API_ENDPOINT || "https://jansevak-2.onrender.com/api").replace(/\/$/, "")
+export const api = import.meta.env.VITE_API_ENDPOINT.replace(/\/$/, "")
 
 
 export async function accountHeaders() {
@@ -14,7 +14,7 @@ export async function request(path, method = "GET", body, signal, superToken) {
   if (superToken) headers["X-Super-Admin"] = superToken
   if (body) headers["Content-Type"] = "application/json"
   const response = await fetch(api + path, {
-    method, headers, body: JSON.stringify(body), signal: signal || AbortSignal.timeout(30000),
+    method, headers, redirect: "error", cache: "no-store", body: JSON.stringify(body), signal: signal || AbortSignal.timeout(30000),
   })
   const data = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {

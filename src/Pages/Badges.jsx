@@ -4,14 +4,7 @@ import BadgeCard from "../components/BadgeCard"
 import JanIcon from "../components/JanIcon"
 import "../components/badges.css"
 
-const badges = [
-  { goal: 1, title: "First report", icon: "flag" },
-  { goal: 10, title: "Street scout", icon: "pin" },
-  { goal: 50, title: "Local guide", icon: "compass" },
-  { goal: 100, title: "Neighbourhood star", icon: "star" },
-  { goal: 500, title: "Community pillar", icon: "shield" },
-  { goal: 1000, title: "Civic champion", icon: "cup" },
-]
+import { badges } from "../badges"
 
 export default function Badges({ userId, onLogin, mine }) {
   const count = !userId || mine.loading || mine.error ? null : mine.pagination.total
