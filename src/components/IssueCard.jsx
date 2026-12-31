@@ -5,7 +5,7 @@ import { request } from "../api"
 import { statuses } from "../issueStatus"
 import "./issues.css"
 
-export default function IssueCard({ _id, title, description, category, location, imageUrl,
+export default function IssueCard({ _id, title, description, category, location, imageUrl, photoTag,
   createdAt, status = statuses[0], statusChangedAt, statusUnread, refresh }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
@@ -35,6 +35,7 @@ export default function IssueCard({ _id, title, description, category, location,
         <h3>{title}</h3>
         {description && <p>{description}</p>}
         {location && <p><strong>Location</strong> {location}</p>}
+        {imageUrl && photoTag && <p><strong>Photo location</strong> {photoTag.replace(",", ", ")}</p>}
         {refresh && <ol aria-label="Report progress">
           {statuses.map((label, index) => (
             <li key={label} data-reached={index <= stage} aria-current={stage === index ? "step" : undefined}>

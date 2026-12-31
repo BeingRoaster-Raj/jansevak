@@ -61,7 +61,7 @@ export function adminList(model, columns, grants = false) {
     } : {}
     const project = Object.fromEntries(columns.map(field => [field, 1]))
     if (!grants) Object.assign(project, { createdAt: 1 })
-    if (columns.includes("title")) project.imageUrl = 1
+    if (columns.includes("title")) Object.assign(project, { imageUrl: 1, photoTag: 1 })
     if (columns.includes("review")) project.rating = 1
     const [{ items, counts }] = await model.aggregate([
       { $match: match }, { $sort: grants ? { _id: 1 } : { createdAt: -1, _id: -1 } },

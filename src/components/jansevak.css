@@ -93,3 +93,16 @@
   background: white;
 }
 .jsv-gate h2 { margin: 22px 0 10px }
+
+/* Share spare height on tall screens with the artwork and badge gallery. */
+.jsv-home-main, .jsv-home-main > .jsv-home {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+.jsv-home-main .jsv-wrap { margin-top: 0; margin-bottom: 0 }
+.jsv-home-main .jsv-hero-band { display: grid; align-items: center; flex-grow: 1 }
+.jsv-home-main .badge-showcase { flex-grow: 1; margin-bottom: 36px }
+@media (max-width: 740px) {
+  .jsv-home-main .badge-showcase { margin-bottom: 20px }
+}

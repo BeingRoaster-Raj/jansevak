@@ -13,6 +13,7 @@ const issueSchema = new mongoose.Schema(
     },
     location: { type: String, required: true },
     imageUrl: { type: String },
+    photoTag: { type: String, immutable: true, maxlength: 20 },
     status: { type: String, enum: statuses, default: statuses[0] },
     statusChangedAt: Date,
     statusUnread: { type: Boolean, default: false, select: false },

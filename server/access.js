@@ -32,7 +32,7 @@ function validateId(req, res, next) {
 const widths = new Map(Object.entries({
   title: 160, description: 4000, location: 500, category: 40, status: 40,
   name: 100, review: 2000, email: 254, username: 128, password: 1024,
-  code: 6, statusChangedAt: 40,
+  code: 6, statusChangedAt: 40, photoTag: 20,
 }))
 
 function validField(name, value) {

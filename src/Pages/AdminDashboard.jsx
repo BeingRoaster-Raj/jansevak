@@ -97,6 +97,9 @@ export default function AdminDashboard({ session, onExpired, superSession }) {
               <div>
                 <h3>{item.username || item.title || item.name}</h3>
                 {tab === "issues" && <p>{item.category} &middot; {item.location}</p>}
+                {tab === "issues" && item.imageUrl && item.photoTag && (
+                  <p><strong>Photo location</strong> {item.photoTag.replace(",", ", ")}</p>
+                )}
                 {tab === "reviews" && <p>{item.rating} / 5 stars</p>}
                 <p>{item.description || item.review}</p>
                 {tab === "issues" && item.imageUrl && (

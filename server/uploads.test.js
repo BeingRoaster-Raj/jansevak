@@ -58,6 +58,23 @@ async function setup(t) {
   return { dir, submit, get, grants, linked }
 }
 
+test("geotags require a photo, stay outside EXIF and reject invalid coordinates", async t => {
+  const { submit, get, dir } = await setup(t)
+  const files = [[await fixture("png"), "image/png", "photo.png"]]
+  const photoTag = "-12.3456,179.9999"
+  assert.equal((await submit("tag", [], { photoTag })).status, 400)
+  for (const value of ["91.0000,0.0000", "0.0000,-180.0001", "NaN,0", "0.12345,0.1234"]) {
+    assert.equal((await submit("tag", files, { photoTag: value })).status, 400)
+  }
+  assert.deepEqual(await readdir(dir), [])
+  const response = await submit("tag", files, { photoTag, category: "Other" })
+  assert.equal(response.status, 200)
+  const issue = await response.json()
+  assert.equal(issue.photoTag, photoTag)
+  const image = await get(issue.imageUrl, "tag")
+  assert.equal((await sharp(Buffer.from(await image.arrayBuffer())).metadata()).exif, undefined)
+})
+
 test("valid photos are rewritten as private-metadata-free WebP with unique names", async t => {
   const { submit, get } = await setup(t)
   const names = new Set()

@@ -19,14 +19,25 @@ function adminIssue({
   status,
   statusChangedAt,
   imageUrl,
+  photoTag,
   createdAt,
 }) {
-  return { _id, title, description, location, category, status, statusChangedAt, imageUrl, createdAt }
+  return { _id, title, description, location, category, status, statusChangedAt, imageUrl, photoTag, createdAt }
+}
+
+// Device coordinates are optional and user supplied. They cannot verify presence.
+function validTag(value) {
+  if (!/^-?\d{1,2}\.\d{4},-?\d{1,3}\.\d{4}$/.test(value)) return false
+  const [lat, lon] = value.split(",").map(Number)
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180
 }
 
 export default protectedRoutes((route) => {
-  route("post", "/", "account", limitReports, accountBudget("report", 10), receivePhoto, fields("title", "description", "category", "location"), async (req, res) => {
-    const { title, description, category, location } = req.body ?? {}
+  route("post", "/", "account", limitReports, accountBudget("report", 10), receivePhoto, fields("title", "description", "category", "location", "photoTag"), async (req, res) => {
+    const { title, description, category, location, photoTag } = req.body ?? {}
+    if (photoTag !== undefined && (!req.file || !validTag(photoTag))) {
+      return res.status(400).json({ message: "Attach a photo and a valid location tag." })
+    }
     if (![title, description, location].every((value) => typeof value === "string" && value.trim())) {
       return res.status(400).json({ message: "Missing required fields" })
     }
@@ -47,6 +58,7 @@ export default protectedRoutes((route) => {
         location,
         userId: req.userId,
         imageUrl,
+        photoTag,
       }).save()
     } catch (error) {
       await removePhoto(directory, imageUrl)

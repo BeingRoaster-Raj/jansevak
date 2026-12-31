@@ -217,14 +217,14 @@ test("shared issue results omit reporter IDs and private flags, including on cac
         assert.deepEqual(cached.items, [{ _id: id, title: "Road" }])
         return cached
       }
-      return { ...cached, items: [{ ...cached.items[0], location: "Stale private value" }] }
+      return { ...cached, items: [{ ...cached.items[0], location: "Stale private value", photoTag: "1.0000,2.0000" }] }
     },
   }
   t.mock.method(Issue, "aggregate", async () => [
     {
       items: [{
         _id: id, title: "Road", userId: "alice", statusUnread: true,
-        location: "Exact GPS", description: "Private details", imageUrl: "/uploads/123.png",
+        location: "Exact GPS", description: "Private details", imageUrl: "/uploads/123.png", photoTag: "1.0000,2.0000",
       }],
       groups: [{ count: 1 }],
     },

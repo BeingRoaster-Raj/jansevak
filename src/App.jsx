@@ -101,7 +101,7 @@ function App() {
           onGoogleStart={() => { redirectOnLogin.current = true }}
         />
       )}
-      <main className={isHome ? "flex-grow" : "flex-grow jsv-inner-page"}>
+      <main className={isHome ? "jsv-home-main" : "flex-grow jsv-inner-page"}>
         {!isHome && (
           <div className="jsv-page-backdrop">
             <HeroBackdrop />

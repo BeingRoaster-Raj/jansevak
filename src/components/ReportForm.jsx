@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { categories } from "../categories"
 import JanIcon from "./JanIcon"
 import "./report.css"
@@ -15,6 +15,10 @@ function PhotoPreview({ file }) {
 
 export default function ReportForm({ category, onSubmit }) {
   const [photo, setPhoto] = useState(null)
+  const camera = useRef(null)
+  const tagRequest = useRef(0)
+  const [photoTag, setPhotoTag] = useState("")
+  const [tagging, setTagging] = useState(false)
   const [photoError, setPhotoError] = useState("")
   const [location, setLocation] = useState("")
   const [locating, setLocating] = useState(false)
@@ -22,9 +26,38 @@ export default function ReportForm({ category, onSubmit }) {
   const [error, setError] = useState("")
   const [success, setSuccess] = useState(false)
 
+  function clearTag() {
+    tagRequest.current++
+    setPhotoTag("")
+    setTagging(false)
+  }
+
+  function tagPhoto() {
+    const requestId = ++tagRequest.current
+    function unavailable() {
+      if (requestId !== tagRequest.current) return
+      setTagging(false)
+      setPhotoError("Location unavailable. Your photo is attached without a geotag.")
+    }
+    if (!navigator.geolocation) return unavailable()
+    setTagging(true)
+    try {
+      navigator.geolocation.getCurrentPosition(({ coords }) => {
+        if (requestId !== tagRequest.current) return
+        setPhotoTag(coords.latitude.toFixed(4) + "," + coords.longitude.toFixed(4))
+        setTagging(false)
+      }, unavailable, { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 })
+    } catch {
+      unavailable()
+    }
+  }
+
   function choosePhoto(event) {
     const input = event.target
     const file = input.files[0]
+    if (!file) return
+    clearTag()
+    if (input === camera.current) input.form.elements.namedItem("issue-photo").value = ""
     setPhotoError("")
     if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
         !/\.(jpe?g|png|webp)$/i.test(file.name) || !file.size || file.size > 5 * 1024 * 1024)) {
@@ -33,7 +66,11 @@ export default function ReportForm({ category, onSubmit }) {
       setPhotoError("Photo not attached. Choose a JPEG, PNG or WebP up to 5 MB.")
       return
     }
-    setPhoto(file || null)
+    setPhoto(file)
+    if (input === camera.current) {
+      input.value = ""
+      tagPhoto()
+    }
   }
 
   function locate() {
@@ -63,7 +100,7 @@ export default function ReportForm({ category, onSubmit }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (saving || locating) return
+    if (saving || locating || tagging) return
     const form = event.currentTarget
     const data = new FormData(form)
     for (const key of ["title", "description", "location"]) {
@@ -75,11 +112,13 @@ export default function ReportForm({ category, onSubmit }) {
       data.set(key, value)
     }
     if (photo) data.set("photo", photo)
+    if (photo && photoTag) data.set("photoTag", photoTag)
     setSaving(true)
     setError("")
     try {
       await onSubmit(data)
       form.reset()
+      clearTag()
       setPhoto(null)
       setPhotoError("")
       setLocation("")
@@ -125,15 +164,29 @@ export default function ReportForm({ category, onSubmit }) {
           <button className="jsv-locate" type="button" onClick={locate} disabled={locating}>
             <JanIcon name="pin" size={18} />{locating ? "Finding location..." : "Use my location"}
           </button>
-          <p>Check the address before submitting. Other residents can see your report.</p>
+          <p>Check the address before submitting. Only you and admins can see it.</p>
           <p>Use my location shares rounded coordinates with OpenStreetMap to find an address. You can enter it manually instead.</p>
           <label htmlFor="issue-photo">Photo (optional)</label>
           <div className="jsv-upload">
             {photo && <PhotoPreview file={photo} />}
+            <input hidden ref={camera} type="file" capture="environment"
+              accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
+            <button type="button" className="jsv-capture" onClick={() => camera.current.click()}
+              aria-describedby="tag-guidance"><JanIcon name="pin" size={18} />Take photo with location</button>
+            <p id="tag-guidance">This adds your current device location after capture. Only you and admins can see it. Choose a file below to skip geotagging.</p>
+            <div role="status">
+              {tagging && <p>Finding photo location…</p>}
+              {photoTag && <p><strong>Photo location</strong> {photoTag.replace(",", ", ")}</p>}
+            </div>
+            {(tagging || photoTag) && <button type="button" onClick={clearTag}>
+              {tagging ? "Cancel location" : "Remove geotag"}
+            </button>}
             <input id="issue-photo" type="file" accept="image/jpeg,image/png,image/webp"
               aria-describedby="photo-guidance" onChange={choosePhoto} />
             {photo && <button type="button" onClick={e => {
               e.currentTarget.form.elements.namedItem("issue-photo").value = ""
+              clearTag()
+              setPhotoError("")
               setPhoto(null)
             }}>Remove photo</button>}
           </div>
@@ -143,7 +196,7 @@ export default function ReportForm({ category, onSubmit }) {
       </fieldset>
       <div className="jsv-send">
         <div role="status">{error || (success && "Report submitted. Status: Initiated. Track updates in My Issues.")}</div>
-        <button className="jsv-login" disabled={saving || locating}>
+        <button className="jsv-login" disabled={saving || locating || tagging}>
           {saving ? "Submitting..." : "Submit report"} <JanIcon name="arrow" size={19} />
         </button>
       </div>
