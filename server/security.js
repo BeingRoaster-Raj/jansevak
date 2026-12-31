@@ -37,15 +37,19 @@ export function productionSettings(env, args = []) {
       (/^mongodb:\/\//i.test(mongo) && /[?&](tls|ssl)=true(&|$)/i.test(mongo)))) rejectConfig()
   if (/[?&](?:tls|ssl)=false|[?&](?:tlsInsecure|tlsAllowInvalidCertificates|tlsAllowInvalidHostnames)=true/i.test(mongo)) rejectConfig()
   if (env.REDIS_URL && !env.REDIS_URL.startsWith("rediss://")) rejectConfig()
-  return { production: true, origins, proxies }
+  // This free Render web service receives public traffic only via its TLS edge.
+  // Explicit proxy ranges take precedence. Never trust the entire forwarded chain.
+  const renderEdge = env.RENDER === "true" && env.RENDER_SERVICE_TYPE === "web" &&
+    env.RENDER_EXTERNAL_HOSTNAME === "jansevak-2.onrender.com"
+  return { production: true, origins, proxies, renderEdge }
 }
 
-export function secureApi(app, { production, origins = [], proxies = [] }) {
+export function secureApi(app, { production, origins = [], proxies = [], renderEdge = false }) {
   app.disable("x-powered-by")
   app.disable("etag")
   if (production) {
     app.set("env", "production")
-    app.set("trust proxy", proxies.length ? proxies : false)
+    app.set("trust proxy", proxies.length ? proxies : renderEdge ? 1 : false)
   }
   const allow = origin => origins.includes(origin) ||
     (!production && /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin))

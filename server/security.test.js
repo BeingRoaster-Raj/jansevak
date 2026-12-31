@@ -35,6 +35,21 @@ test("production rejects non-TLS data services, unsafe proxy and debug settings"
   assert.equal(productionSettings(env).production, true)
 })
 
+test("only the designated Render web service trusts one TLS proxy by default", async t => {
+  const render = { RENDER: "true", RENDER_SERVICE_TYPE: "web",
+    RENDER_EXTERNAL_HOSTNAME: "jansevak-2.onrender.com", TRUSTED_PROXY_CIDRS: "" }
+  const app = createApp("uploads", productionSettings({ ...env, ...render }))
+  assert.equal(app.get("trust proxy"), 1)
+  const request = await serve(t, render)
+  assert.equal((await request("/", { Origin: origin })).status, 200)
+  assert.equal((await request("/", { "X-Forwarded-Proto": "http" })).status, 403)
+  for (const override of [{ RENDER: "" }, { RENDER_SERVICE_TYPE: "pserv" },
+    { RENDER_EXTERNAL_HOSTNAME: "other.onrender.com" }, { TRUSTED_PROXY_CIDRS: "192.0.2.1" }]) {
+    const other = await serve(t, { ...render, ...override })
+    assert.equal((await other("/")).status, 403)
+  }
+})
+
 test("TLS enforcement ignores forwarded headers outside the proxy list", async t => {
   const direct = await serve(t, { TRUSTED_PROXY_CIDRS: "" })
   assert.equal((await direct("/")).status, 403)
