@@ -100,11 +100,11 @@ test("disposable MongoDB enforces atomic grants, OTP, budgets, deduplication, ow
     const fresh = createApp("empty-" + randomUUID()).listen(0, "127.0.0.1")
     await once(fresh, "listening")
     t.after(() => fresh.close())
-    const url = "http://127.0.0.1:" + fresh.address().port + issue.imageUrl
-    const image = await fetch(url, { headers })
+    const photoUrl = "http://127.0.0.1:" + fresh.address().port + issue.imageUrl
+    const image = await fetch(photoUrl, { headers })
     assert.equal(image.status, 200)
     assert.equal((await sharp(await image.arrayBuffer()).metadata()).format, "webp")
-    assert.equal((await fetch(url, { headers: { Authorization: "Bearer bob" } })).status, 404)
+    assert.equal((await fetch(photoUrl, { headers: { Authorization: "Bearer bob" } })).status, 404)
     for (const path of ["issues/mine", "issues/mine?page=1", "admin/issues"]) {
       const result = await send(path.startsWith("admin") ? "manager" : "resident", path)
       assert.equal(result.status, 200)
@@ -113,7 +113,7 @@ test("disposable MongoDB enforces atomic grants, OTP, budgets, deduplication, ow
       assert.doesNotMatch(body, /photoData|photoSize/)
     }
     assert.equal((await send("manager", "issues/" + issue._id, undefined, null, "DELETE")).status, 204)
-    assert.equal((await fetch(url, { headers })).status, 404)
+    assert.equal((await fetch(photoUrl, { headers })).status, 404)
     assert.equal((await send("manager", "admin/signout", {})).status, 204)
     assert.equal((await send("manager", "admin/google", undefined, token)).status, 401)
   })
