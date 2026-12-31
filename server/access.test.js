@@ -333,14 +333,14 @@ test("registration and profile claims cannot assign roles or permissions", async
     identity.firebase.sign_in_provider = provider
     identity.email_verified = verified
     identity.email = email
-    assert.deepEqual(await session(), { userId: identity.uid, role: "user" })
+    assert.deepEqual(await session(), { privateReports: true, userId: identity.uid, role: "user" })
     assert.equal((await send("GET", "/api/admin/issues", "new-user")).status, 403)
   }
   identity.email = "manager@gmail.com"
-  assert.deepEqual(await session(), { userId: identity.uid, role: "admin", username: identity.email })
+  assert.deepEqual(await session(), { privateReports: true, userId: identity.uid, role: "admin", username: identity.email })
   assert.equal((await send("GET", "/api/admin/google", "new-user")).status, 403)
   grants.clear()
-  assert.deepEqual(await session(), { userId: identity.uid, role: "user" })
+  assert.deepEqual(await session(), { privateReports: true, userId: identity.uid, role: "user" })
   identity.firebase.tenant = "foreign"
   assert.equal((await send("GET", "/api/admin/session", "new-user")).status, 401)
 })

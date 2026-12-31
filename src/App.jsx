@@ -109,7 +109,7 @@ function App() {
         )}
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/report" element={<ReportIssue personal={mine.issues} onCreated={mine.refresh} key={session.userId} userId={session.userId} onLogin={openLogin} />} />
+          <Route path="/report" element={<ReportIssue privateReports={session.privateReports === true} personal={mine.issues} onCreated={mine.refresh} key={session.userId} userId={session.userId} onLogin={openLogin} />} />
           <Route path="/my-issues" element={session.userId ? <MyIssues {...mine} /> : <Navigate to="/" replace />} />
           <Route path="/reviews" element={<Reviews key={session.userId} session={session} onLogin={openLogin} />} />
           <Route path="/about" element={<About />} />

@@ -1,20 +1,27 @@
 import Pagination from "../components/Pagination"
 import { usePagedList } from "../usePagedList"
-import { api, accountHeaders } from "../api"
+import { api, accountHeaders, request } from "../api"
 import JanIcon from "../components/JanIcon"
 import { Link, useLocation } from "react-router-dom"
 import { categories } from "../categories"
 import ReportForm from "../components/ReportForm"
 import IssueCard from "../components/IssueCard"
 
-function ReportIssue({ userId, onLogin, onCreated, personal }) {
+function ReportIssue({ privateReports, userId, onLogin, onCreated, personal }) {
   const category = useLocation().state?.category
   const { items: issues, loading, error: loadError, refresh, setPage, pagination } =
-    usePagedList("/issues", { authenticated: true, enabled: Boolean(userId) })
+    usePagedList("/issues", { authenticated: true, enabled: Boolean(userId) && privateReports })
 
   const personalById = new Map(personal.map(issue => [issue._id, issue]))
 
   async function submitReport(data) {
+    // Recheck before transmitting a photo or address in case the API rolled back.
+    const current = await request("/admin/session")
+    if (current?.privateReports !== true || current.userId !== userId) {
+      const error = new Error("Incompatible report service")
+      error.userMessage = "Private reporting is unavailable. Your report has not been sent."
+      throw error
+    }
     const response = await fetch(api + "/issues", {
       method: "POST",
       redirect: "error", cache: "no-store", headers: await accountHeaders(),
@@ -31,6 +38,18 @@ function ReportIssue({ userId, onLogin, onCreated, personal }) {
     onCreated()
     setPage(1)
     refresh()
+  }
+
+  if (userId && !privateReports) {
+    return (
+      <section className="jsv-home jsv-gate">
+        <div role="status">
+          <h2>Reporting is temporarily paused</h2>
+          <p>Private photo and location storage is being updated. Please try again later.</p>
+          <div className="jsv-buttons"><Link className="jsv-primary" to="/">Back to home</Link></div>
+        </div>
+      </section>
+    )
   }
 
   if (!userId) {

@@ -17,7 +17,8 @@ const limitLogin = rateLimit({
 
 export default protectedRoutes((route) => {
   route("get", "/session", "account", (req, res) => {
-    res.json(req.admin ? profile(req.admin) : { userId: req.userId, role: "user" })
+    const account = req.admin ? profile(req.admin) : { userId: req.userId, role: "user" }
+    res.json({ ...account, privateReports: true })
   })
 
   route("post", "/signout", "account", fields(), endSession)
