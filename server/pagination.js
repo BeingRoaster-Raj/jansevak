@@ -21,8 +21,8 @@ export async function readPage(model, filter, { page, limit }, { mine = false, r
     ...matchRating,
     { $skip: (n - 1) * limit },
     { $limit: limit },
-    // Aggregation bypasses Mongoose's select:false on statusUnread.
-    ...(!mine && !reviews ? [{ $project: { statusUnread: 0 } }] : []),
+    // Aggregation bypasses schema projections, including select:false.
+    ...(!reviews ? [{ $project: { photoData: 0, photoSize: 0, ...(!mine && { statusUnread: 0 }) } }] : []),
   ]
   const summary = reviews
     ? { _id: "$rating", count: { $sum: 1 } }

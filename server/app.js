@@ -24,7 +24,10 @@ export function createApp(uploadDir = "uploads", settings = { production: false 
         "/:name",
         "account",
         async (req, res, next) => {
-          if (!(await Issue.exists(ownerOrAdmin(req, { imageUrl: "/uploads" + req.path })))) return res.sendStatus(404)
+          const issue = await Issue.findOne(ownerOrAdmin(req, { imageUrl: "/uploads" + req.path }))
+            .select("_id +photoData")
+          if (!issue) return res.sendStatus(404)
+          res.locals.photoData = issue.photoData
           next()
         },
         reportImages(uploadDir),

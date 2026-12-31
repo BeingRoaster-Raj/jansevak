@@ -1,7 +1,7 @@
 import { accountBudget, reserveReport } from "../authState.js"
 import { publicList } from "../cache.js"
 import { fields, protectedRoutes } from "../access.js"
-import { limitReports, receivePhoto, savePhoto, removePhoto, StorageFull, InvalidPhoto } from "../reportImages.js"
+import { limitReports, receivePhoto, preparePhoto, removePhoto, StorageFull, InvalidPhoto } from "../reportImages.js"
 import Issue, { statuses } from "../models/Issue.js"
 import { pageOptions, readPage } from "../pagination.js"
 
@@ -42,13 +42,10 @@ export default protectedRoutes((route) => {
       return res.status(400).json({ message: "Missing required fields" })
     }
 
-    const directory = req.app.locals.uploadDir ?? "uploads"
-    let imageUrl = null
     let savedIssue
     try {
-      if (req.file) imageUrl = await savePhoto(directory, req.file)
+      const photo = req.file ? await preparePhoto(req.file) : { imageUrl: null }
       if (!await reserveReport(req)) {
-        await removePhoto(directory, imageUrl)
         return res.status(409).json({ message: "This report was just submitted. Check My Issues before retrying." })
       }
       savedIssue = await new Issue({
@@ -57,11 +54,10 @@ export default protectedRoutes((route) => {
         category,
         location,
         userId: req.userId,
-        imageUrl,
+        ...photo,
         photoTag,
       }).save()
     } catch (error) {
-      await removePhoto(directory, imageUrl)
       if (error instanceof StorageFull || error.code === "ENOSPC") {
         return res.status(507).json({ message: "Photo storage is full. Please submit without a photo." })
       }

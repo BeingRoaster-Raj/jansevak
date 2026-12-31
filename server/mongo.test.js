@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 import { once } from "node:events"
 import process from "node:process"
 import mongoose from "mongoose"
+import sharp from "sharp"
 import { Secret, TOTP } from "otpauth"
 import { getAuth } from "firebase-admin/auth"
 import { createApp } from "./app.js"
@@ -85,6 +86,34 @@ test("disposable MongoDB enforces atomic grants, OTP, budgets, deduplication, ow
     for (const value of [password, token, "second@gmail.com", report.location, "manager@gmail.com"]) {
       assert.equal(log.some(line => line.includes(value)), false)
     }
+    const form = new FormData()
+    for (const [key, value] of Object.entries(report)) form.set(key, value)
+    const png = await sharp({ create: { width: 8, height: 6, channels: 3, background: "green" } }).png().toBuffer()
+    form.set("photo", new Blob([png], { type: "image/png" }), "sample.png")
+    const headers = { Authorization: "Bearer resident" }
+    const saved = await fetch("http://127.0.0.1:" + server.address().port + "/api/issues", {
+      method: "POST", body: form, headers,
+    })
+    assert.equal(saved.status, 200)
+    const issue = await saved.json()
+    assert.ok(issue.imageUrl && !("photoData" in issue))
+    const fresh = createApp("empty-" + randomUUID()).listen(0, "127.0.0.1")
+    await once(fresh, "listening")
+    t.after(() => fresh.close())
+    const url = "http://127.0.0.1:" + fresh.address().port + issue.imageUrl
+    const image = await fetch(url, { headers })
+    assert.equal(image.status, 200)
+    assert.equal((await sharp(await image.arrayBuffer()).metadata()).format, "webp")
+    assert.equal((await fetch(url, { headers: { Authorization: "Bearer bob" } })).status, 404)
+    for (const path of ["issues/mine", "issues/mine?page=1", "admin/issues"]) {
+      const result = await send(path.startsWith("admin") ? "manager" : "resident", path)
+      assert.equal(result.status, 200)
+      const body = await result.text()
+      assert.ok(body.includes(issue.imageUrl))
+      assert.doesNotMatch(body, /photoData|photoSize/)
+    }
+    assert.equal((await send("manager", "issues/" + issue._id, undefined, null, "DELETE")).status, 204)
+    assert.equal((await fetch(url, { headers })).status, 404)
     assert.equal((await send("manager", "admin/signout", {})).status, 204)
     assert.equal((await send("manager", "admin/google", undefined, token)).status, 401)
   })

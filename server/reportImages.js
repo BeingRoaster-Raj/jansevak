@@ -5,6 +5,7 @@ import path from "node:path"
 import { rateLimit } from "express-rate-limit"
 import multer from "multer"
 import sharp from "sharp"
+import Issue from "./models/Issue.js"
 
 const maxBytes = 5 * 1024 * 1024
 const extensions = new Map([
@@ -63,11 +64,13 @@ async function encode(bytes, expected) {
     const info = await image.metadata()
     if (info.format !== expected || info.pages > 1) throw new InvalidPhoto()
     // Decode and rewrite even WebP input. Never preserve embedded metadata.
-    const output = await image.autoOrient()
-      .resize(2048, 2048, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 84 }).toBuffer()
-    if (output.length > maxBytes) throw new InvalidPhoto()
-    return output
+    for (const [size, quality] of [[1600, 80], [1200, 73], [800, 65], [512, 60]]) {
+      const output = await image.clone().autoOrient()
+        .resize(size, size, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality }).toBuffer()
+      if (output.length <= 256 * 1024) return output
+    }
+    throw new InvalidPhoto()
   } catch {
     throw new InvalidPhoto()
   }
@@ -107,10 +110,14 @@ async function writePhoto(directory, bytes) {
   }
 }
 
-export async function savePhoto(directory, file) {
-  const bytes = await encode(file.buffer, formatOf(file.originalname))
-  const name = await writePhoto(directory, bytes)
-  return "/uploads/" + name
+export async function preparePhoto(file) {
+  const photoData = await encode(file.buffer, formatOf(file.originalname))
+  // Soft budget. Concurrent uploads may overlap, so leave substantial headroom.
+  const [usage] = await Issue.aggregate([
+    { $group: { _id: null, bytes: { $sum: "$photoSize" } } },
+  ])
+  if ((usage?.bytes ?? 0) + photoData.length > 300 * 1024 ** 2) throw new StorageFull()
+  return { imageUrl: "/uploads/" + randomUUID() + ".webp", photoData, photoSize: photoData.length }
 }
 
 export async function removePhoto(directory, url) {
@@ -165,7 +172,10 @@ export function reportImages(directory) {
     const name = req.path.slice(1)
     try {
       let file
-      if (webpName.test(name)) {
+      const bytes = res.locals.photoData
+      if (bytes) {
+        if (signature(bytes) !== "webp") return res.sendStatus(404)
+      } else if (webpName.test(name)) {
         file = path.join(root, name)
         await checkFile(file)
       } else if (legacyName.test(name)) {
@@ -182,6 +192,7 @@ export function reportImages(directory) {
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "default-src 'none'; sandbox",
       })
+      if (bytes) return res.send(Buffer.from(bytes))
       res.sendFile(file, { dotfiles: "allow" }, error => {
         if (error && !res.headersSent) res.status(404).end()
       })

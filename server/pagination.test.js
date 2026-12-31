@@ -23,7 +23,7 @@ test("one aggregate per valid issue page, independent of page size", async () =>
     assert.equal(calls.length, 1)
     assert.deepEqual(calls[0][0], { $match: { userId: "resident" } })
     assert.deepEqual(calls[0][1], { $sort: { updatedAt: -1, _id: -1 } })
-    assert.deepEqual(calls[0][2].$facet.items, [{ $skip: limit }, { $limit: limit }])
+    assert.deepEqual(calls[0][2].$facet.items, [{ $skip: limit }, { $limit: limit }, { $project: { photoData: 0, photoSize: 0 } }])
     assert.equal(page.unread, 7)
     assert.equal(page.total, 100)
     assert.equal(page.items.length, limit)
@@ -52,7 +52,7 @@ test("deleted public pages clamp without exposing private unread flags", async (
   const model = {
     async aggregate(stages) {
       calls++
-      const hideUnread = { $project: { statusUnread: 0 } }
+      const hideUnread = { $project: { photoData: 0, photoSize: 0, statusUnread: 0 } }
       if (calls === 1) {
         assert.deepEqual(stages[2].$facet.items.at(-1), hideUnread)
         return [{ items: [], groups: [{ count: 7 }] }]

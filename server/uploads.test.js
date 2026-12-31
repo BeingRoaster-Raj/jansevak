@@ -20,8 +20,12 @@ async function setup(t) {
   const dir = await mkdtemp(join(tmpdir(), "jansevak-test-"))
   const app = createApp(dir)
   const linked = new Map(["123.png", "456.png", "456.svg", "456.html"].map(name => ["/uploads/" + name, "reader"]))
-  t.mock.method(Issue, "exists", async ({ imageUrl, userId }) =>
-    linked.has(imageUrl) && (userId === undefined || userId === linked.get(imageUrl)))
+  const photos = new Map()
+  t.mock.method(Issue, "aggregate", async () => [])
+  t.mock.method(Issue, "findOne", ({ imageUrl, userId }) => ({
+    select: async () => linked.has(imageUrl) && (userId === undefined || userId === linked.get(imageUrl))
+      ? { photoData: photos.get(imageUrl) } : null,
+  }))
   const server = app.listen(0, "127.0.0.1")
   await once(server, "listening")
   t.after(async () => {
@@ -40,7 +44,10 @@ async function setup(t) {
   }))
   t.mock.method(Issue.prototype, "save", async function () {
     if (this.userId === "db-failure") throw new Error("Mock database failure")
-    if (this.imageUrl) linked.set(this.imageUrl, this.userId)
+    if (this.imageUrl) {
+      linked.set(this.imageUrl, this.userId)
+      photos.set(this.imageUrl, this.photoData)
+    }
     return this
   })
   function submit(uid, files = [], extra = {}) {
@@ -71,6 +78,9 @@ test("geotags require a photo, stay outside EXIF and reject invalid coordinates"
   assert.equal(response.status, 200)
   const issue = await response.json()
   assert.equal(issue.photoTag, photoTag)
+  assert.equal("photoData" in issue, false)
+  assert.equal("photoSize" in issue, false)
+  assert.deepEqual(await readdir(dir), [])
   const image = await get(issue.imageUrl, "tag")
   assert.equal((await sharp(Buffer.from(await image.arrayBuffer())).metadata()).exif, undefined)
 })
@@ -113,6 +123,13 @@ test("rejects unauthorized, unsupported, mismatched, incomplete, multiple and ov
   const big = [Buffer.alloc(5 * 1024 * 1024 + 1), "image/png", "sample.png"]
   assert.equal((await submit("invalid", [big])).status, 413)
   assert.deepEqual(await readdir(dir), [])
+})
+
+test("a full photo budget leaves text reports available", async t => {
+  const { submit } = await setup(t)
+  Issue.aggregate.mock.mockImplementation(async () => [{ bytes: 300 * 1024 ** 2 }])
+  assert.equal((await submit("full", [[await fixture("png"), "image/png", "a.png"]])).status, 507)
+  assert.equal((await submit("full")).status, 200)
 })
 
 test("a failed database save leaves no photo on disk", async t => {
@@ -173,7 +190,7 @@ test("report photos require ownership or a current admin grant on GET and HEAD",
 test("multipart reports reject role, ownership and status fields before storing a photo", async t => {
   const { submit, dir } = await setup(t)
   const photo = [await fixture("png"), "image/png", "photo.png"]
-  for (const key of ["role", "userId", "permissions", "status", "imageUrl"]) {
+  for (const key of ["role", "userId", "permissions", "status", "imageUrl", "photoData", "photoSize"]) {
     assert.equal((await submit("form-user", [photo], { [key]: "admin" })).status, 400)
   }
   assert.deepEqual(await readdir(dir), [])
