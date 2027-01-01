@@ -89,7 +89,8 @@ function App() {
   }
 
   const openLogin = () => setShowLogin(true)
-  if (!session) return <p role="status" className="p-8 text-center">Checking your session...</p>
+  // The inline loader in index.html stays visible while the root is empty.
+  if (!session) return null
 
   return (
     <div id="page-top" className="flex flex-col min-h-screen">
