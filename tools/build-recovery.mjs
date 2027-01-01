@@ -10,7 +10,7 @@ for (const kind of ["offline", "missing"]) {
   const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#a8e8de">
     <title>JanSevak | ${offline ? "Offline" : "Page not found"}</title>
-    <style>${css} .jsv-failure picture {width:100%}</style></head>
-    <body class="jsv-failure" data-page="${kind}">${body}<script src="/reconnect.js"></script></body></html>`
+    <style>html {background:#a8e8de} body {margin:0} ${css} .jsv-failure picture {width:100%}</style></head>
+    <body data-page="${kind}"><main class="jsv-failure">${body}</main><script src="/reconnect.js"></script></body></html>`
   await writeFile(offline ? "dist/offline.html" : "dist/404.html", doc)
 }
