@@ -1,3 +1,4 @@
+import { httpError } from "./recovery/failure"
 import { useCallback, useEffect, useState } from "react"
 import { api, request } from "./api"
 
@@ -45,16 +46,16 @@ export function usePagedList(path, { rating = 0, owner, authenticated = Boolean(
           data = await request(url, "GET", undefined, signal)
         } else {
           const response = await fetch(api + url, { signal })
-          if (!response.ok) throw new Error()
+          if (!response.ok) throw httpError(response)
           data = await response.json()
         }
         if (controller.signal.aborted) return
         const next = asPage(data, page, rating)
         if (next.page !== page) setPage(next.page)
         setResult({ ...next, key, owner })
-      } catch {
+      } catch (problem) {
         if (!controller.signal.aborted) setResult(old => ({
-          ...(!authenticated && old?.key === key ? old : {}), key, owner, error: true,
+          ...(!authenticated && old?.key === key ? old : {}), key, owner, error: true, problem,
         }))
       } finally {
         fetching = false
@@ -62,18 +63,20 @@ export function usePagedList(path, { rating = 0, owner, authenticated = Boolean(
       }
     }
     load()
+    window.addEventListener("online", refresh)
     if (owner) document.addEventListener("visibilitychange", load)
     return () => {
       controller.abort()
       clearTimeout(timer)
+      window.removeEventListener("online", refresh)
       document.removeEventListener("visibilitychange", load)
     }
-  }, [key, enabled, url, owner, page, rating, authenticated])
+  }, [key, enabled, url, owner, page, rating, authenticated, refresh])
 
   const current = enabled && result?.key === key ? result : null
   const previous = enabled && result?.owner === owner ? result : null
   return {
-    items: current?.items ?? [], loading: enabled && !current, error: current?.error,
+    items: current?.items ?? [], loading: enabled && !current, error: current?.error, problem: current?.problem,
     counts: previous?.counts ?? {}, unread: previous?.unread ?? 0, refresh, setPage,
     pagination: { page, total: previous?.total ?? 0, limit, onPage: setPage, disabled: !current },
   }

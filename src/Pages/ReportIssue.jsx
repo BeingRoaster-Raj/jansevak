@@ -1,3 +1,5 @@
+import { ReadProblem } from "../recovery/Recovery"
+import { bounded, httpError } from "../recovery/failure"
 import Pagination from "../components/Pagination"
 import { usePagedList } from "../usePagedList"
 import { api, accountHeaders, request } from "../api"
@@ -9,7 +11,7 @@ import IssueCard from "../components/IssueCard"
 
 function ReportIssue({ privateReports, userId, onLogin, onCreated, personal }) {
   const category = useLocation().state?.category
-  const { items: issues, loading, error: loadError, refresh, setPage, pagination } =
+  const { items: issues, loading, error: loadError, problem, refresh, setPage, pagination } =
     usePagedList("/issues", { authenticated: true, enabled: Boolean(userId) && privateReports })
 
   const personalById = new Map(personal.map(issue => [issue._id, issue]))
@@ -22,13 +24,16 @@ function ReportIssue({ privateReports, userId, onLogin, onCreated, personal }) {
       error.userMessage = "Private reporting is unavailable. Your report has not been sent."
       throw error
     }
+    const signal = AbortSignal.timeout(60000)
+    const headers = await bounded(accountHeaders(), signal)
+    signal.throwIfAborted()
     const response = await fetch(api + "/issues", {
       method: "POST",
-      redirect: "error", cache: "no-store", headers: await accountHeaders(),
+      redirect: "error", cache: "no-store", headers, signal,
       body: data,
     })
     if (!response.ok) {
-      const error = new Error("Report failed")
+      const error = httpError(response)
       if ([400, 409, 413, 415, 429, 507].includes(response.status)) {
         const result = await response.json().catch(() => null)
         if (typeof result?.message === "string") error.userMessage = result.message
@@ -76,6 +81,7 @@ function ReportIssue({ privateReports, userId, onLogin, onCreated, personal }) {
 
   return (
     <div className="jsv-home jsv-reports">
+      <ReadProblem loading={loading} error={problem} retry={refresh} allowDismiss />
       <div className="jsv-wrap">
         <ReportForm category={category} onSubmit={submitReport} />
         <section data-paged-list>

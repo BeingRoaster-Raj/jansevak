@@ -1,3 +1,4 @@
+import { ReadProblem } from "../recovery/Recovery"
 import Pagination from "../components/Pagination"
 import { usePagedList } from "../usePagedList"
 import JanIcon from "../components/JanIcon"
@@ -56,7 +57,7 @@ function Composer({ onPost }) {
 
 export default function Reviews({ session, onLogin }) {
   const [filter, updateFilter] = useState(0)
-  const { items: visible, counts, loading, error, setPage, refresh, pagination } =
+  const { items: visible, counts, loading, error, problem, setPage, refresh, pagination } =
     usePagedList("/reviews", { rating: filter, authenticated: Boolean(session.userId) })
   const status = loading ? "loading" : error ? "error" : "ready"
 
@@ -67,7 +68,7 @@ export default function Reviews({ session, onLogin }) {
 
   async function change(method, id, fields) {
     const response = await fetch(id ? endpoint + "/" + encodeURIComponent(id) : endpoint, {
-      method,
+      method, signal: AbortSignal.timeout(30000),
       redirect: "error", cache: "no-store", headers: { ...await accountHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify(fields),
     })
@@ -81,6 +82,7 @@ export default function Reviews({ session, onLogin }) {
 
   return (
     <div className="jsv-home rv-page">
+      <ReadProblem loading={loading} error={problem} retry={refresh} allowDismiss />
       <div className="jsv-wrap">
         <h1><JanIcon name="rating" />Community <span>reviews</span></h1>
         <p>Read what residents think about JanSevak and share your experience.</p>

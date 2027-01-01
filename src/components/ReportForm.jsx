@@ -1,3 +1,5 @@
+import { Recovery } from "../recovery/Recovery"
+import { failureKind } from "../recovery/failure"
 import { useEffect, useRef, useState } from "react"
 import { categories } from "../categories"
 import JanIcon from "./JanIcon"
@@ -24,6 +26,7 @@ export default function ReportForm({ category, onSubmit }) {
   const [locating, setLocating] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [interrupted, setInterrupted] = useState(null)
   const [success, setSuccess] = useState(false)
 
   function clearTag() {
@@ -124,7 +127,9 @@ export default function ReportForm({ category, onSubmit }) {
       setLocation("")
       setSuccess(true)
     } catch (err) {
-      setError(err.userMessage || "Could not submit your report. Your details are still here. Please try again.")
+      const kind = failureKind(err)
+      if (kind && navigator.onLine) setInterrupted(kind)
+      setError(err.userMessage || "We couldn’t confirm submission. Your details are still here. Check My Issues before retrying.")
     } finally {
       setSaving(false)
     }
@@ -132,6 +137,9 @@ export default function ReportForm({ category, onSubmit }) {
 
   return (
     <form className="jsv-report" onSubmit={submit} onChange={() => setSuccess(false)}>
+      {interrupted && <Recovery kind={interrupted}
+        message="We couldn’t confirm submission. Your report is still in this form. Check My Issues before retrying."
+        retry={() => setInterrupted(null)} retryLabel="Return to report" hideHome />}
       <h1><JanIcon name="report" />Report an <span>issue</span></h1>
       <p>Other signed-in residents can see the title, category and status. Keep personal details out of the title. Only you and admins can see the description, location and optional photo.</p>
       <fieldset disabled={saving} className="jsv-panels">

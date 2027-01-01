@@ -1,3 +1,4 @@
+import { ReadProblem } from "../recovery/Recovery"
 import ReportPhoto from "../components/ReportPhoto"
 import AdminList from "../components/AdminList"
 import JanIcon from "../components/JanIcon"
@@ -61,6 +62,7 @@ export default function AdminDashboard({ session, onExpired, superSession }) {
 
   return (
     <div className="jsv-home admin-page">
+      {tab !== "admin" && <ReadProblem loading={rows === undefined} error={active.problem} retry={active.refresh} />}
       <div className="jsv-wrap">
         <header className="account-row">
           <div>

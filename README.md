@@ -74,12 +74,23 @@ Open [localhost:5180](http://localhost:5180/) or the URL Vite prints. The local 
 
 To run the services separately, use `npm start --prefix server` and `npm run dev` in separate terminals. Set `VITE_API_ENDPOINT=http://127.0.0.1:5000/api` in the root `.env.local` before starting Vite. Restart Vite after changing this value.
 
+## Error pages and reconnecting
+
+JanSevak shows an animated offline screen, a slow connection notice after eight seconds, and separate pages for missing routes, denied access, unavailable services and unexpected failures. Reduced-motion users see still illustrations.
+
+- Reconnecting refreshes session checks that were interrupted and reloads visible lists. After a temporary service failure, foreground reads can also retry after 5, 15 and 30 seconds. Recovery never replays submissions, password attempts or admin changes.
+- Keep the report tab open during an interruption. Text, the selected photo and optional tag stay in memory while the form is mounted. Reloading, navigating away or signing out can discard them. Check **My Issues** before resending an unconfirmed report.
+- For offline navigation, first visit a production build online in a browser with service workers enabled. Only the public offline page and its reconnect script are cached. A first visit without any network connection cannot install this fallback.
+
+To test locally, run `npm run build` and `npm run preview`. Open the preview online, switch the browser network to offline, then restore connectivity. Check both an open page and an offline reload. The development server does not register the production worker. Vercel uses the generated `404.html` for unknown URLs.
+
 ## Development checks
 
 Run these commands from the repository root.
 
 | Command | Purpose |
 | --- | --- |
+| `npm run test:recovery` | Check failure handling, recovery artwork and offline cache isolation |
 | `npm run lint` | Check the code with ESLint |
 | `npm test --prefix server` | Run API, authentication, authorization and upload tests |
 | `npm run check:secrets` | Scan project files for credentials |

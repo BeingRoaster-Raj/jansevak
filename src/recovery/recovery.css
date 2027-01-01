@@ -1,0 +1,126 @@
+.jsv-failure {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #123747;
+  background: linear-gradient(#a8e8de, #e1f9ed 60%, #f9ffe9);
+  text-align: center;
+  font:
+    500 16px/1.45 "Segoe UI",
+    Arial,
+    sans-serif;
+}
+.jsv-failure::backdrop {
+  background: #a8e8de;
+}
+.jsv-failure section {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+}
+.jsv-failure .copy {
+  padding: clamp(24px, 5vh, 56px) 18px 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.jsv-failure .brand {
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: -0.055em;
+  font-weight: 800;
+  font-size: clamp(26px, 2.3vw, 36px);
+  line-height: 1;
+}
+.jsv-failure .brand b {
+  color: #087568;
+}
+.jsv-failure .brand svg {
+  height: 1.25em;
+  width: 1em;
+  margin-right: 0.2em;
+}
+.jsv-failure small {
+  display: block;
+  margin: clamp(20px, 4vh, 42px) auto 12px;
+  letter-spacing: 0.13em;
+  font-weight: 750;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #09695f;
+}
+.jsv-failure h1 {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(31px, 4.2vw, 62px);
+  line-height: 1.12;
+  letter-spacing: -0.046em;
+}
+.jsv-failure p {
+  font-size: clamp(16px, 1.5vw, 20px);
+  color: #335e63;
+  max-width: 48ch;
+  margin: 14px auto 22px;
+  line-height: 1.5;
+}
+.jsv-failure .actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.jsv-failure :is(a, button) {
+  font:
+    650 16px/1.45 "Segoe UI",
+    Arial,
+    sans-serif;
+  padding: 13px 22px;
+  background: #087568;
+  color: white;
+  border-radius: 12px;
+  box-shadow: 0 3px 3px #125c5022;
+  cursor: pointer;
+  text-decoration: none;
+  border: 0;
+}
+.jsv-failure .actions :nth-child(2) {
+  background: #ffffffc9;
+  color: #10534f;
+}
+.jsv-failure :is(a, button):hover {
+  filter: brightness(0.95);
+}
+.jsv-failure :is(a, button):focus-visible {
+  outline: 3px solid #123747;
+  outline-offset: 3px;
+}
+.jsv-failure img {
+  display: block;
+  width: 100%;
+  height: clamp(265px, 48vh, 620px);
+  margin-top: 6px;
+}
+@media (max-width: 560px) {
+  .jsv-failure img {
+    height: clamp(245px, 81vw, 390px);
+  }
+  .jsv-failure h1 {
+    font-size: clamp(28px, 8.8vw, 38px);
+  }
+  .jsv-failure :is(a, button) {
+    padding: 12px 15px;
+    font-size: 15px;
+  }
+  .jsv-failure p {
+    max-width: 32ch;
+  }
+}

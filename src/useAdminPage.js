@@ -23,14 +23,19 @@ export function useAdminPage(path, query, onExpired, token) {
     }).catch(error => {
       if (controller.signal.aborted) return
       if ([401, 403].includes(error.status)) return onExpired(error.status)
-      setResult({ key, items: null })
+      setResult({ key, items: null, problem:error })
     })
-    return () => controller.abort()
+    const reconnect = () => setVersion(old => old + 1)
+    window.addEventListener("online", reconnect)
+    return () => {
+      controller.abort()
+      window.removeEventListener("online", reconnect)
+    }
   }, [key, url, path, query, current, onExpired, token])
 
   const displayed = result?.key === key ? result : null
   return {
-    rows: displayed?.items, total: displayed?.total,
+    rows: displayed?.items, total: displayed?.total, problem: displayed?.problem,
     refresh: () => setVersion(old => old + 1),
     pagination: { page: current, total: displayed?.total ?? 0, limit,
       onPage: page => setSelection({ query, page }) },

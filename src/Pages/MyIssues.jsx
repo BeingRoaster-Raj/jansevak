@@ -1,11 +1,13 @@
+import { ReadProblem } from "../recovery/Recovery"
 import Pagination from "../components/Pagination"
 import JanIcon from "../components/JanIcon"
 import { Link } from "react-router-dom"
 import IssueCard from "../components/IssueCard"
 
-export default function MyIssues({ issues, loading, error, refresh, unread, pagination }) {
+export default function MyIssues({ issues, loading, error, problem, refresh, unread, pagination }) {
   return (
     <div className="jsv-home jsv-reports my-issues">
+      <ReadProblem loading={loading} error={problem} retry={refresh} allowDismiss />
       <div className="jsv-wrap" data-paged-list>
         <header className="account-row">
           <h1><JanIcon name="report" />My <span>Issues</span></h1>

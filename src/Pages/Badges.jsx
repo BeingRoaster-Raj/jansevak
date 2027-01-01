@@ -1,3 +1,4 @@
+import { ReadProblem } from "../recovery/Recovery"
 import { Link } from "react-router-dom"
 import BadgePath from "../components/BadgePath"
 import BadgeCard from "../components/BadgeCard"
@@ -11,6 +12,7 @@ export default function Badges({ userId, onLogin, mine }) {
   const next = count === null ? null : badges.find(badge => count < badge.goal)
   return (
     <div className="jsv-home bd-page">
+      <ReadProblem loading={mine.loading} error={mine.problem} retry={mine.refresh} allowDismiss />
       <div className="jsv-wrap">
         <header>
           <div>

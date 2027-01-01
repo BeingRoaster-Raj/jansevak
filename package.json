@@ -7,7 +7,8 @@
     "dev": "vite",
     "dev:local": "node dev-local.mjs",
     "check:secrets": "node tools/check-secrets.mjs",
-    "build": "npm run check:secrets && vite build && node tools/check-secrets.mjs --dist",
+    "build": "npm run check:secrets && vite build && node tools/build-recovery.mjs && node tools/check-secrets.mjs --dist",
+    "test:recovery": "node --test tools/recovery.test.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

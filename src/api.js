@@ -1,3 +1,4 @@
+import { bounded, httpError } from "./recovery/failure"
 import { auth } from "./Firebase"
 
 export const api = import.meta.env.VITE_API_ENDPOINT.replace(/\/$/, "")
@@ -10,17 +11,22 @@ export async function accountHeaders() {
 }
 
 export async function request(path, method = "GET", body, signal, superToken) {
-  const headers = await accountHeaders()
+  const deadline = AbortSignal.timeout(30000)
+  signal = signal ? AbortSignal.any([signal, deadline]) : deadline
+  const headers = await bounded(accountHeaders(), signal)
+  signal.throwIfAborted()
   if (superToken) headers["X-Super-Admin"] = superToken
   if (body) headers["Content-Type"] = "application/json"
   const response = await fetch(api + path, {
-    method, headers, redirect: "error", cache: "no-store", body: JSON.stringify(body), signal: signal || AbortSignal.timeout(30000),
+    method, headers, redirect: "error", cache: "no-store", body: JSON.stringify(body), signal,
   })
-  const data = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {
-    const error = new Error(data?.message || "The service could not complete this request.")
-    error.status = response.status
+    const error = httpError(response)
+    if (response.status < 500) {
+      const data = await response.json().catch(() => null)
+      if (typeof data?.message === "string") error.message = data.message
+    }
     throw error
   }
-  return data
+  return response.status === 204 ? null : response.json()
 }

@@ -1,3 +1,4 @@
+import { ReadProblem } from "../recovery/Recovery"
 import AdminList from "./AdminList"
 import JanIcon from "./JanIcon"
 import { useCallback, useEffect, useState } from "react"
@@ -131,6 +132,7 @@ export default function SuperAdmin({ email, onExpired, superSession }) {
           <input type="search" maxLength={80} aria-label="Search admins" placeholder="Search admins"
             value={search} onChange={e => setSearch(e.target.value)} />
           {list.rows === undefined && <p>Loading admins...</p>}
+          <ReadProblem loading={list.rows === undefined} error={list.problem} retry={list.refresh} />
           {list.rows === null && <button onClick={list.refresh}>Retry loading admins</button>}
           {list.rows?.length === 0 && <p>No matching admins.</p>}
           <AdminList key={query} rows={list.rows ?? []} pagination={list.pagination} label="Google admins" busy={busy}>
